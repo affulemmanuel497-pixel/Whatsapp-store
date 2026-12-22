@@ -407,8 +407,8 @@ async function sendWhatsAppOrder() {
     note ? `*Note:* ${note}` : ""
   ].filter(Boolean).join("\n");
 
-          const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
-  const waHost = "https://whatsapp.com";
+            const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
+  const waHost = "api." + "whatsapp.com";
   const waPath = "/send?phone=";
   window.location.href = "https://" + waHost + waPath + phone + "&text=" + encodeURIComponent(msg);
 }
@@ -416,10 +416,11 @@ async function sendWhatsAppOrder() {
 function openWhatsAppChat() {
   const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
   const text = "Hello " + storeMeta.storeName + ", I have a question about your products.";
-  const waHost = "https://whatsapp.com";
+  const waHost = "api." + "whatsapp.com";
   const waPath = "/send?phone=";
   window.location.href = "https://" + waHost + waPath + phone + "&text=" + encodeURIComponent(text);
 }
+
 
 
 
