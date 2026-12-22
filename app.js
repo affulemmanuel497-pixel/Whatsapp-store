@@ -288,7 +288,46 @@ function openProductModal(id) {
     hideProductModal();
   };
 
+  renderProductReviews(p);
   document.getElementById("productModal").classList.remove("hidden");
+}
+
+function renderProductReviews(p) {
+  const list = p.reviews || [];
+  document.getElementById("pdpReviewCount").textContent = `${list.length} review${list.length === 1 ? "" : "s"}`;
+  const box = document.getElementById("pdpReviewsList");
+  if (!list.length) {
+    box.innerHTML = `<p class="muted-count">No reviews yet. Be the first to review this item!</p>`;
+    return;
+  }
+  box.innerHTML = list.map((r) => `
+    <div class="review-item">
+      <strong>${r.name} • ${"★".repeat(r.rating || 5)}</strong>
+      <p>${r.text}</p>
+    </div>
+  `).join("");
+}
+
+async function submitProductReview() {
+  const p = products.find((item) => item.id === activeModalProductId);
+  if (!p) return;
+  const name = document.getElementById("revAuthorInput").value.trim();
+  const rating = Number(document.getElementById("revRatingInput").value) || 5;
+  const text = document.getElementById("revTextInput").value.trim();
+
+  if (!name || !text) {
+    alert("Please enter your name and review comment.");
+    return;
+  }
+
+  if (!p.reviews) p.reviews = [];
+  p.reviews.unshift({ name, rating, text, date: new Date().toLocaleDateString() });
+  await pushCloudData();
+
+  document.getElementById("revAuthorInput").value = "";
+  document.getElementById("revTextInput").value = "";
+  renderProductReviews(p);
+  alert("Thank you! Your review is now live.");
 }
 
 function selectModalOption(btn, opt) {
@@ -300,6 +339,7 @@ function selectModalOption(btn, opt) {
 function hideProductModal() {
   document.getElementById("productModal").classList.add("hidden");
 }
+
 
 function toggleSave(id) {
   if (savedIds.includes(id)) {

@@ -148,30 +148,62 @@
       </div>
     </main>
 
-    <!-- PRODUCT DETAIL MODAL -->
-    <div id="productModal" class="modal-backdrop hidden" onclick="hideProductModal()">
-      <div class="modal-sheet" onclick="event.stopPropagation()">
-        <button class="modal-close" onclick="hideProductModal()">✕</button>
-        <div id="modalMedia" class="modal-img-box">👕</div>
-        <span id="modalBadge" class="discount-badge">DEAL</span>
-        <h2 id="modalTitle" style="font-size:18px; margin:6px 0;">Product Name</h2>
-        <div class="modal-price-row">
-          <span id="modalPrice" class="price-now">GH₵ 0</span>
-          <span id="modalOldPrice" class="price-old"></span>
+        <!-- FULL-SCREEN PRODUCT & REVIEWS VIEW -->
+    <section id="productModal" class="fullscreen-overlay hidden">
+      <header class="fs-header">
+        <button class="back-pill" onclick="hideProductModal()">← Back</button>
+        <div class="fs-title-wrap">
+          <h4>Product Details</h4>
         </div>
-        <p id="modalDesc" class="modal-desc"></p>
+        <button id="modalSaveBtn" class="back-pill">♡ Save</button>
+      </header>
 
-        <div id="modalOptionsWrap" class="modal-options-wrap hidden">
-          <span class="field-label">Select Size / Color / Option:</span>
-          <div id="modalOptionPills" class="option-pills-grid"></div>
+      <div class="pdp-scroll-body">
+        <div id="modalMedia" class="pdp-hero-media">👕</div>
+        <div class="pdp-info-box">
+          <span id="modalBadge" class="discount-badge static-badge">DEAL</span>
+          <h2 id="modalTitle" class="pdp-title">Product Name</h2>
+          <div class="price-row" style="margin: 8px 0 12px;">
+            <span id="modalPrice" class="price-now" style="font-size: 20px;">GH₵ 0</span>
+            <span id="modalOldPrice" class="price-old" style="font-size: 14px;"></span>
+          </div>
+          <p id="modalDesc" class="modal-desc"></p>
+
+          <div id="modalOptionsWrap" class="modal-options-wrap hidden">
+            <span class="field-label">Select Size / Color / Option:</span>
+            <div id="modalOptionPills" class="option-pills-grid"></div>
+          </div>
+
+          <button id="modalAddBtn" class="primary-btn full-w big-btn" style="margin-top: 8px;">Add to Cart +</button>
         </div>
 
-        <div class="modal-actions">
-          <button id="modalSaveBtn" class="outline-btn">♡ Save</button>
-          <button id="modalAddBtn" class="primary-btn">Add to Cart +</button>
+        <!-- PER-ITEM CUSTOMER REVIEWS -->
+        <div class="pdp-reviews-box">
+          <div class="section-head">
+            <h4>★ Customer Reviews</h4>
+            <span id="pdpReviewCount" class="muted-count">0 reviews</span>
+          </div>
+          <div id="pdpReviewsList" class="reviews-list" style="margin-bottom: 14px;"></div>
+
+          <div class="review-form-card">
+            <strong style="font-size: 13px;">Write a Review for this Item</strong>
+            <div class="form-stack" style="margin-top: 8px;">
+              <input type="text" id="revAuthorInput" class="field-input" placeholder="Your Name *" />
+              <select id="revRatingInput" class="field-input">
+                <option value="5">★★★★★ (5/5 - Excellent)</option>
+                <option value="4">★★★★☆ (4/5 - Very Good)</option>
+                <option value="3">★★★☆☆ (3/5 - Good)</option>
+                <option value="2">★★☆☆☆ (2/5 - Fair)</option>
+                <option value="1">★☆☆☆☆ (1/5 - Poor)</option>
+              </select>
+              <input type="text" id="revTextInput" class="field-input" placeholder="Share your feedback on quality or fit *" />
+              <button type="button" class="outline-btn full-w" onclick="submitProductReview()">Post Review</button>
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
+
 
     <!-- BOTTOM NAVIGATION (BUYER ONLY) -->
     <nav class="bottom-nav">
