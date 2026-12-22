@@ -982,3 +982,10 @@ async function initStore() {
 }
 
 initStore();
+function switchAdminTab(tabName) {
+  document.querySelectorAll(".admin-subview").forEach((el) => el.classList.add("hidden"));
+  document.getElementById(`atab-${tabName}`)?.classList.remove("hidden");
+  document.querySelectorAll(".admin-tab-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.atab === tabName);
+  });
+}

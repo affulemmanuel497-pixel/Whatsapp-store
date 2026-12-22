@@ -955,3 +955,27 @@ body {
   color: #94A3B8;
   font-size: 13px;
 }
+/* ADMIN TABS BAR */
+.admin-tabs-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.admin-tab-btn {
+  background: #131C2E;
+  border: 1px solid #1E293B;
+  color: #94A3B8;
+  padding: 9px 4px;
+  border-radius: 11px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.admin-tab-btn.active {
+  background: #22C55E;
+  color: #052E16;
+  border-color: #22C55E;
+}

@@ -215,7 +215,6 @@
       </div>
     </div>
   </section>
-
   <!-- ================= SECRET ADMIN PORTAL (?admin=true ONLY) ================= -->
   <section id="adminPortalShell" class="admin-shell hidden">
 
@@ -289,7 +288,7 @@
       </div>
     </div>
 
-    <!-- 5. UNLOCKED ADMIN DASHBOARD -->
+    <!-- 5. UNLOCKED ADMIN DASHBOARD (SEPARATE TABS) -->
     <div id="adminDashboard" class="hidden">
       <header class="admin-top-bar">
         <div>
@@ -302,109 +301,123 @@
         </div>
       </header>
 
-      <!-- LIVE STATS -->
-      <div class="stats-grid">
-        <div class="stat-box">
-          <span class="stat-lbl">ORDERS</span>
-          <span id="statOrders" class="stat-val">0</span>
-        </div>
-        <div class="stat-box">
-          <span class="stat-lbl">REVENUE</span>
-          <span id="statRevenue" class="stat-val">GH₵0</span>
-        </div>
-        <div class="stat-box">
-          <span class="stat-lbl">PRODUCTS</span>
-          <span id="statProducts" class="stat-val">0</span>
-        </div>
+      <!-- ADMIN TAB BAR -->
+      <div class="admin-tabs-bar">
+        <button class="admin-tab-btn active" data-atab="overview" onclick="switchAdminTab('overview')">📊 Orders</button>
+        <button class="admin-tab-btn" data-atab="products" onclick="switchAdminTab('products')">📦 Products</button>
+        <button class="admin-tab-btn" data-atab="settings" onclick="switchAdminTab('settings')">⚙️ Settings</button>
+        <button class="admin-tab-btn" data-atab="security" onclick="switchAdminTab('security')">🔐 Security</button>
       </div>
 
-      <!-- RECENT ORDERS -->
-      <section class="admin-card">
-        <div class="section-head">
-          <h4>🧾 Recent Orders</h4>
-          <button class="link-btn danger" onclick="clearAdminOrders()">Clear</button>
-        </div>
-        <div id="adminOrdersList"></div>
-      </section>
-
-      <!-- PUBLISH NEW PRODUCT -->
-      <section class="admin-card">
-        <div class="section-head">
-          <h4>+ Publish New Product</h4>
-        </div>
-        <div class="form-stack">
-          <label class="file-upload-box">
-            <input type="file" id="prodImageInput" accept="image/*" onchange="handleProductImageSelect(event)" hidden />
-            <img id="prodImagePreview" class="upload-preview hidden" alt="Preview" />
-            <span id="uploadPlaceholder">📷 Tap to Select Photo from Gallery</span>
-          </label>
-          <input type="text" id="prodName" class="field-input" placeholder="Product Name *" />
-          <div class="two-col">
-            <input type="number" id="prodPrice" class="field-input" placeholder="Price (GH₵) *" />
-            <input type="number" id="prodOldPrice" class="field-input" placeholder="Old Price (Optional)" />
+      <!-- TAB 1: OVERVIEW & ORDERS -->
+      <div id="atab-overview" class="admin-subview">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-lbl">ORDERS</span>
+            <span id="statOrders" class="stat-val">0</span>
           </div>
-          <select id="prodCategory" class="field-input">
-            <option value="Jerseys">Jerseys</option>
-            <option value="Sneakers">Sneakers</option>
-            <option value="Tech">Tech</option>
-            <option value="Combos">Combos</option>
-          </select>
-          <input type="text" id="prodDesc" class="field-input" placeholder="Details / Sizes Available" />
-          <button class="primary-btn full-w" onclick="publishProduct()">Publish Product Now</button>
+          <div class="stat-box">
+            <span class="stat-lbl">REVENUE</span>
+            <span id="statRevenue" class="stat-val">GH₵0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-lbl">PRODUCTS</span>
+            <span id="statProducts" class="stat-val">0</span>
+          </div>
         </div>
-      </section>
 
-      <!-- MANAGE PRODUCTS -->
-      <section class="admin-card">
-        <div class="section-head">
-          <h4>📦 Manage Products</h4>
-          <button class="link-btn" onclick="copyAdminLink()">Copy Admin Link</button>
-        </div>
-        <div id="adminProductsList"></div>
-      </section>
+        <section class="admin-card">
+          <div class="section-head">
+            <h4>🧾 Recent Orders</h4>
+            <button class="link-btn danger" onclick="clearAdminOrders()">Clear</button>
+          </div>
+          <div id="adminOrdersList"></div>
+        </section>
+      </div>
 
-      <!-- STORE SETTINGS -->
-      <section class="admin-card">
-        <div class="section-head">
-          <h4>⚙ Store Settings</h4>
-        </div>
-        <div class="form-stack">
-          <input type="text" id="setStoreName" class="field-input" placeholder="Store Name" />
-          <input type="text" id="setWhatsapp" class="field-input" placeholder="WhatsApp Number (e.g. 233240000000)" />
-          <input type="text" id="setLocation" class="field-input" placeholder="Store Location" />
-          <input type="text" id="setDeliveryInfo" class="field-input" placeholder="Delivery Info" />
-          <input type="text" id="setReturnPolicy" class="field-input" placeholder="Return Policy" />
-          <button class="primary-btn full-w" onclick="saveStoreSettings()">Save Store Settings</button>
-        </div>
-      </section>
+      <!-- TAB 2: PRODUCTS -->
+      <div id="atab-products" class="admin-subview hidden">
+        <section class="admin-card">
+          <div class="section-head">
+            <h4>+ Publish New Product</h4>
+          </div>
+          <div class="form-stack">
+            <label class="file-upload-box">
+              <input type="file" id="prodImageInput" accept="image/*" onchange="handleProductImageSelect(event)" hidden />
+              <img id="prodImagePreview" class="upload-preview hidden" alt="Preview" />
+              <span id="uploadPlaceholder">📷 Tap to Select Photo from Gallery</span>
+            </label>
+            <input type="text" id="prodName" class="field-input" placeholder="Product Name *" />
+            <div class="two-col">
+              <input type="number" id="prodPrice" class="field-input" placeholder="Price (GH₵) *" />
+              <input type="number" id="prodOldPrice" class="field-input" placeholder="Old Price (Optional)" />
+            </div>
+            <select id="prodCategory" class="field-input">
+              <option value="Jerseys">Jerseys</option>
+              <option value="Sneakers">Sneakers</option>
+              <option value="Tech">Tech</option>
+              <option value="Combos">Combos</option>
+            </select>
+            <input type="text" id="prodDesc" class="field-input" placeholder="Details / Sizes Available" />
+            <button class="primary-btn full-w" onclick="publishProduct()">Publish Product Now</button>
+          </div>
+        </section>
 
-      <!-- DELIVERY ZONE FEES -->
-      <section class="admin-card">
-        <div class="section-head">
-          <h4>🚚 Delivery Zone Fees (GH₵)</h4>
-          <button class="link-btn" onclick="addDeliveryZonePrompt()">+ Add Zone</button>
-        </div>
-        <div id="adminDeliveryList" class="form-stack"></div>
-      </section>
+        <section class="admin-card">
+          <div class="section-head">
+            <h4>📦 Manage Products</h4>
+            <button class="link-btn" onclick="copyAdminLink()">Copy Admin Link</button>
+          </div>
+          <div id="adminProductsList"></div>
+        </section>
+      </div>
 
-      <!-- SECURITY, BIOMETRICS & PASSWORD CHANGE -->
-      <section class="admin-card">
-        <div class="section-head">
-          <h4>🔐 Security, Biometrics & Password</h4>
-        </div>
-        <div class="form-stack">
-          <button id="setupBioBtn" class="bio-btn full-w" onclick="registerDeviceBiometrics()">
-            👆 Enable Fingerprint / Face ID Unlock
-          </button>
-          <p id="bioStatusText" class="muted-count">Use your phone's lock screen sensor for 1-tap login.</p>
+      <!-- TAB 3: SETTINGS & DELIVERY -->
+      <div id="atab-settings" class="admin-subview hidden">
+        <section class="admin-card">
+          <div class="section-head">
+            <h4>⚙️ Store Settings</h4>
+          </div>
+          <div class="form-stack">
+            <input type="text" id="setStoreName" class="field-input" placeholder="Store Name" />
+            <input type="text" id="setWhatsapp" class="field-input" placeholder="WhatsApp Number (e.g. 233240000000)" />
+            <input type="text" id="setLocation" class="field-input" placeholder="Store Location" />
+            <input type="text" id="setDeliveryInfo" class="field-input" placeholder="Delivery Info" />
+            <input type="text" id="setReturnPolicy" class="field-input" placeholder="Return Policy" />
+            <button class="primary-btn full-w" onclick="saveStoreSettings()">Save Store Settings</button>
+          </div>
+        </section>
 
-          <input type="text" id="newAdminUser" class="field-input" placeholder="New Username (leave blank to keep)" />
-          <input type="password" id="newAdminPass" class="field-input" placeholder="New Password (leave blank to keep)" />
-          <input type="password" id="newAdminPin" class="field-input" maxlength="6" inputmode="numeric" placeholder="New 4-Digit PIN (leave blank to keep)" />
-          <button class="primary-btn full-w" onclick="updateAdminCredentials()">Update Login Credentials</button>
-          <button class="outline-btn full-w" onclick="viewCurrentRecoveryCode()">🔑 View My Recovery Code</button>
-        </div>
-      </section>
+        <section class="admin-card">
+          <div class="section-head">
+            <h4>🚚 Delivery Zone Fees (GH₵)</h4>
+            <button class="link-btn" onclick="addDeliveryZonePrompt()">+ Add Zone</button>
+          </div>
+          <div id="adminDeliveryList" class="form-stack"></div>
+        </section>
+      </div>
+
+      <!-- TAB 4: SECURITY & BIOMETRICS -->
+      <div id="atab-security" class="admin-subview hidden">
+        <section class="admin-card">
+          <div class="section-head">
+            <h4>🔐 Security, Biometrics & Password</h4>
+          </div>
+          <div class="form-stack">
+            <button id="setupBioBtn" class="bio-btn full-w" onclick="registerDeviceBiometrics()">
+              👆 Enable Fingerprint / Face ID Unlock
+            </button>
+            <p id="bioStatusText" class="muted-count">Use your phone's lock screen sensor for 1-tap login.</p>
+
+            <input type="text" id="newAdminUser" class="field-input" placeholder="New Username (leave blank to keep)" />
+            <input type="text" id="newAdminUser" class="field-input" placeholder="New Username (leave blank to keep)" />
+            <input type="password" id="newAdminPass" class="field-input" placeholder="New Password (leave blank to keep)" />
+            <input type="password" id="newAdminPin" class="field-input" maxlength="6" inputmode="numeric" placeholder="New 4-Digit PIN (leave blank to keep)" />
+            <button class="primary-btn full-w" onclick="updateAdminCredentials()">Update Login Credentials</button>
+            <button class="outline-btn full-w" onclick="viewCurrentRecoveryCode()">🔑 View My Recovery Code</button>
+          </div>
+        </section>
+      </div>
     </div>
   </section>
 
@@ -412,4 +425,3 @@
   <script src="app.js"></script>
 </body>
 </html>
-
