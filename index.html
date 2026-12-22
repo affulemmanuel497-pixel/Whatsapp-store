@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WhatsApp Mini Storefront</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-header">
+      <div class="header-row">
+        <div class="brand-box">
+          <div id="brandLogo" class="brand-logo">S</div>
+          <div>
+            <h1 id="storeName">STOREFRONT</h1>
+            <p id="welcomeText" class="welcome-sub">Tap items to build your order</p>
+          </div>
+        </div>
+        <button class="header-cart-btn" onclick="switchTab('cart')" aria-label="Cart">
+          🛒 <span id="headerBadge" class="badge">0</span>
+        </button>
+      </div>
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="Search products..." oninput="handleSearch()" />
+      </div>
+    </header>
+
+    <main id="tab-home" class="tab-view active">
+      <section class="banner-section">
+        <div class="promo-card">
+          <span id="promoTag" class="promo-tag">PROMO</span>
+          <h2 id="promoTitle">Tech & Lifestyle Essentials</h2>
+          <p id="promoSubtitle">Up to 20% off selected items.</p>
+          <button id="promoBtn" class="promo-cta" onclick="applyBannerFilter()">Shop Now</button>
+        </div>
+        <div id="bannerDots" class="banner-dots"></div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-head">
+          <h3>Categories</h3>
+          <button class="link-btn" onclick="switchTab('shop')">See All</button>
+        </div>
+        <div id="categoryRow" class="category-row"></div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-head">
+          <h3 id="gridHeading">Best-Selling Products</h3>
+          <span id="resultCount" class="muted-count"></span>
+        </div>
+        <div id="homeProductGrid" class="product-grid"></div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-head">
+          <h3>Customer Reviews</h3>
+          <span class="verified-pill">★ 4.9 Verified</span>
+        </div>
+        <div id="reviewsList" class="reviews-list"></div>
+      </section>
+    </main>
+
+    <main id="tab-shop" class="tab-view">
+      <div class="section-block">
+        <div class="section-head">
+          <h3>Full Catalog</h3>
+          <select id="sortSelect" class="sort-select" onchange="renderAllProducts()">
+            <option value="default">Sort: Featured</option>
+            <option value="low">Price: Low to High</option>
+            <option value="high">Price: High to Low</option>
+          </select>
+        </div>
+        <div id="shopCategoryPills" class="pill-row"></div>
+        <div id="shopProductGrid" class="product-grid"></div>
+      </div>
+    </main>
+
+    <main id="tab-cart" class="tab-view">
+      <div class="section-block">
+        <div class="section-head">
+          <h3>My Cart</h3>
+          <button class="link-btn danger" onclick="clearCart()">Clear All</button>
+        </div>
+        <div id="cartItemsContainer"></div>
+
+        <div id="checkoutBox" class="receipt-card hidden">
+          <div class="receipt-header">
+            <span class="receipt-badge">ORDER RECEIPT</span>
+            <h4 id="receiptStoreName">STOREFRONT</h4>
+            <p id="receiptDate" class="receipt-meta"></p>
+          </div>
+          <div class="receipt-line-dash">----------------------------------------</div>
+          <div class="receipt-cols"><span>ITEM / QTY</span><span>AMOUNT</span></div>
+          <div class="receipt-line-dash">----------------------------------------</div>
+          <div id="receiptLineItems"></div>
+          <div class="receipt-line-dash">----------------------------------------</div>
+          <div class="sum-line"><span>Subtotal</span><span id="subTotalText">GH₵ 0.00</span></div>
+          <div class="sum-line"><span>Delivery Fee</span><span id="delFeeText">GH₵ 0.00</span></div>
+          <div class="receipt-line-dash">========================================</div>
+          <div class="sum-line grand"><span>TOTAL DUE</span><span id="grandTotalText">GH₵ 0.00</span></div>
+          <div class="receipt-line-dash">========================================</div>
+
+          <div class="customer-form">
+            <label class="field-label">Your Name *</label>
+            <input type="text" id="custName" class="text-field" placeholder="e.g. Kwesi Mensah" />
+            <label class="field-label">Delivery Zone *</label>
+            <select id="deliverySelect" class="text-field" onchange="updateCartTotals()"></select>
+            <label class="field-label">Exact Location / Landmark *</label>
+            <input type="text" id="custAddress" class="text-field" placeholder="e.g. East Legon, near Anc Mall" />
+            <label class="field-label">Note (Size / Color / Call Info)</label>
+            <input type="text" id="custNote" class="text-field" placeholder="e.g. Size L, Black color" />
+          </div>
+
+          <button class="wa-order-btn" onclick="sendWhatsAppOrder()">
+            <span>💬</span> Send Receipt to WhatsApp
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <main id="tab-saved" class="tab-view">
+      <div class="section-block">
+        <div class="section-head">
+          <h3>Saved Items</h3>
+          <span id="savedCount" class="muted-count">0 items</span>
+        </div>
+        <div id="savedGrid" class="product-grid"></div>
+      </div>
+    </main>
+
+    <main id="tab-account" class="tab-view">
+      <div class="section-block">
+        <h3>Store Information</h3>
+        <div class="info-card">
+          <p><strong>📍 Location:</strong> <span id="infoLocation"></span></p>
+          <p><strong>🚚 Delivery:</strong> <span id="infoDelivery"></span></p>
+          <p><strong>🔄 Return Policy:</strong> <span id="infoReturn"></span></p>
+          <button class="wa-order-btn" style="margin-top:12px;" onclick="openDirectWhatsApp()">
+            <span>💬</span> Chat with Seller on WhatsApp
+          </button>
+          <button class="ai-open-btn" onclick="openFullAiPage()">
+            <span>🤖</span> Ask Store AI Assistant
+          </button>
+        </div>
+
+        <div id="adminDashboard" class="hidden" style="margin-top:20px;">
+          <div class="section-head">
+            <h3>⚡ Store Admin Manager</h3>
+            <span id="syncStatus" class="verified-pill">Ready</span>
+          </div>
+
+          <div class="info-card" style="margin-bottom:14px;">
+            <h4 style="margin-bottom:10px;">+ Upload New Product</h4>
+            <label class="field-label">1. Select Photo from Gallery</label>
+            <input type="file" id="prodImageInput" accept="image/*" class="text-field" onchange="previewUploadImage(event)" />
+            <img id="uploadPreview" class="upload-preview hidden" alt="Preview" />
+            <label class="field-label">2. Product Name</label>
+            <input type="text" id="adminName" class="text-field" placeholder="e.g. Nike Air Force 1" />
+            <div style="display:flex; gap:8px;">
+              <div style="flex:1;">
+                <label class="field-label">Price (GH₵)</label>
+                <input type="number" id="adminPrice" class="text-field" placeholder="350" />
+              </div>
+              <div style="flex:1;">
+                <label class="field-label">Old Price (Optional)</label>
+                <input type="number" id="adminOldPrice" class="text-field" placeholder="400" />
+              </div>
+            </div>
+            <label class="field-label">Category</label>
+            <select id="adminCat" class="text-field">
+              <option value="Jerseys">Jerseys</option>
+              <option value="Sneakers">Sneakers</option>
+              <option value="Tech">Tech</option>
+              <option value="Combos">Combos</option>
+            </select>
+            <label class="field-label">Details / Sizes Available</label>
+            <input type="text" id="adminDesc" class="text-field" placeholder="e.g. Sizes 40-45 in stock" />
+            <button class="wa-order-btn" onclick="addRealProduct()">Publish Product Now</button>
+          </div>
+
+          <div class="info-card" style="margin-bottom:14px;">
+            <h4 style="margin-bottom:8px;">🚚 Delivery Zone Fees (GH₵)</h4>
+            <div id="adminDeliveryList"></div>
+            <button class="promo-cta full-w" style="margin-top:8px;" onclick="saveDeliveryFees()">Save Delivery Fees</button>
+          </div>
+
+          <div class="info-card">
+            <div class="section-head">
+              <h4>📦 Manage Products</h4>
+              <button class="link-btn" onclick="copySecretAdminLink()">Copy Admin Link</button>
+            </div>
+            <div id="adminProductList"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <button class="floating-wa" onclick="openFullAiPage()" title="Ask Store AI">🤖</button>
+
+    <section id="aiFullPage" class="ai-full-page hidden">
+      <div class="ai-top-bar">
+        <button class="ai-back-btn" onclick="closeFullAiPage()">← Back</button>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="ai-avatar">🤖</span>
+          <div>
+            <h4 style="font-size:14.5px; color:#FFF;">Store AI Assistant</h4>
+            <span style="font-size:11px; color:#4ADE80;">● Online • Instant Replies</span>
+          </div>
+        </div>
+        <div style="width:48px;"></div>
+      </div>
+      <div id="aiMessages" class="ai-messages-full"></div>
+      <div class="ai-bottom-dock">
+        <div class="ai-chips">
+          <button onclick="askQuickAi('What products do you have?')">📦 Products</button>
+          <button onclick="askQuickAi('How much is delivery?')">🚚 Delivery Fees</button>
+          <button onclick="askQuickAi('Where are you located?')">📍 Location</button>
+          <button onclick="askQuickAi('How do I order?')">🛒 How to Order</button>
+        </div>
+        <div class="ai-input-row">
+          <input type="text" id="aiUserInput" class="text-field" style="margin:0;" placeholder="Type your question here..." onkeydown="if(event.key==='Enter') sendAiMessage()" />
+          <button class="add-btn" style="padding:0 18px; height:42px; flex:none;" onclick="sendAiMessage()">Send</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="productModal" class="modal-backdrop hidden" onclick="closeModal(event)">
+      <div class="modal-sheet" onclick="event.stopPropagation()">
+        <button class="modal-close" onclick="hideProductModal()">✕</button>
+        <div id="modalEmoji" class="modal-img-box">👕</div>
+        <span id="modalBadge" class="discount-badge" style="position:static; display:inline-block; margin-bottom:6px;"></span>
+        <h2 id="modalTitle" style="font-size:18px; margin-bottom:4px;">Product Name</h2>
+        <div class="modal-price-row">
+          <span id="modalPrice" class="price-now">GH₵ 0</span>
+          <span id="modalOldPrice" class="price-old"></span>
+        </div>
+        <p id="modalDesc" class="modal-desc"></p>
+        <div class="modal-actions">
+          <button id="modalSaveBtn" class="outline-btn">♡ Save</button>
+          <button id="modalAddBtn" class="primary-btn">Add to Cart +</button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="home" onclick="switchTab('home')"><span class="nav-ic">⌂</span><span>Home</span></button>
+      <button class="nav-item" data-tab="shop" onclick="switchTab('shop')"><span class="nav-ic">⊞</span><span>Shop</span></button>
+      <button class="nav-item" data-tab="cart" onclick="switchTab('cart')"><span class="nav-ic">🛍</span><span>Cart</span><span id="navCartDot" class="nav-dot hidden">0</span></button>
+      <button class="nav-item" data-tab="saved" onclick="switchTab('saved')"><span class="nav-ic">♡</span><span>Saved</span></button>
+      <button class="nav-item" data-tab="account" onclick="switchTab('account')"><span class="nav-ic">👤</span><span>Store</span></button>
+    </nav>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
