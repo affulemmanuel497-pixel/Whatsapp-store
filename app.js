@@ -2,7 +2,12 @@ let cart = JSON.parse(localStorage.getItem("ws_cart") || "[]");
 let savedIds = JSON.parse(localStorage.getItem("ws_saved") || "[]");
 let products = JSON.parse(localStorage.getItem("ws_products") || "null") || [...STORE_CONFIG.products];
 let deliveryZones = JSON.parse(localStorage.getItem("ws_zones") || "null") || [...STORE_CONFIG.deliveryZones];
-// Default hashed credentials: user "admin" / pass "1234"
+let orders = JSON.parse(localStorage.getItem("ws_orders") || "[]");
+let storeMeta = JSON.parse(localStorage.getItem("ws_meta") || "null") || {
+  storeName: STORE_CONFIG.storeName,
+  whatsappNumber: STORE_CONFIG.whatsappNumber,
+  location: STORE_CONFIG.location
+};
 let adminAuth = JSON.parse(localStorage.getItem("ws_auth") || "null") || {
   userHash: "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918",
   passHash: "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"
@@ -17,16 +22,19 @@ async function sha256(str) {
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function initStore() {
-  document.getElementById("storeName").textContent = STORE_CONFIG.storeName;
-  document.getElementById("receiptStoreName").textContent = STORE_CONFIG.storeName;
-  document.getElementById("brandLogo").textContent = STORE_CONFIG.storeName.charAt(0);
+function applyStoreBranding() {
+  document.getElementById("storeName").textContent = storeMeta.storeName;
+  document.getElementById("receiptStoreName").textContent = storeMeta.storeName;
+  document.getElementById("brandLogo").textContent = storeMeta.storeName.charAt(0).toUpperCase();
   document.getElementById("welcomeText").textContent = STORE_CONFIG.welcomeText;
-  document.getElementById("infoLocation").textContent = STORE_CONFIG.location;
+  document.getElementById("infoLocation").textContent = storeMeta.location;
   document.getElementById("infoDelivery").textContent = STORE_CONFIG.deliveryInfo;
   document.getElementById("infoReturn").textContent = STORE_CONFIG.returnPolicy;
+}
 
+async function initStore() {
   await pullCloudData();
+  applyStoreBranding();
   checkSecretAdminMode();
   renderBanners();
   setInterval(nextBanner, 4500);
@@ -53,11 +61,7 @@ async function handleAdminLogin() {
   const u = document.getElementById("loginUser").value.trim().toLowerCase();
   const p = document.getElementById("loginPass").value;
   if (!u || !p) { alert("Enter admin username and password."); return; }
-
-  const uHash = await sha256(u);
-  const pHash = await sha256(p);
-
-  if (uHash === adminAuth.userHash && pHash === adminAuth.passHash) {
+  if ((await sha256(u)) === adminAuth.userHash && (await sha256(p)) === adminAuth.passHash) {
     sessionStorage.setItem("ws_logged_in", "true");
     document.getElementById("adminLoginCard").classList.add("hidden");
     showUnlockedDashboard();
@@ -68,6 +72,11 @@ async function handleAdminLogin() {
 
 function showUnlockedDashboard() {
   document.getElementById("adminDashboard").classList.remove("hidden");
+  document.getElementById("setStoreName").value = storeMeta.storeName;
+  document.getElementById("setWhatsapp").value = storeMeta.whatsappNumber;
+  document.getElementById("setLocation").value = storeMeta.location;
+  renderDashboardStats();
+  renderAdminOrders();
   renderAdminDeliveryList();
   renderAdminProductList();
 }
@@ -80,17 +89,28 @@ function logoutAdmin() {
   document.getElementById("adminLoginCard").classList.remove("hidden");
 }
 
+async function saveStoreSettings() {
+  const name = document.getElementById("setStoreName").value.trim();
+  const wa = document.getElementById("setWhatsapp").value.trim().replace(/\+/g, "");
+  const loc = document.getElementById("setLocation").value.trim();
+  if (!name || !wa) { alert("Store name and WhatsApp number are required."); return; }
+  storeMeta = { storeName: name, whatsappNumber: wa, location: loc || storeMeta.location };
+  localStorage.setItem("ws_meta", JSON.stringify(storeMeta));
+  applyStoreBranding();
+  await pushCloudData();
+  alert("Store settings updated!");
+}
+
 async function updateAdminCredentials() {
   const newU = document.getElementById("newAdminUser").value.trim().toLowerCase();
   const newP = document.getElementById("newAdminPass").value;
   if (!newU || newP.length < 4) { alert("Enter a username and a password (at least 4 characters)."); return; }
-
   adminAuth = { userHash: await sha256(newU), passHash: await sha256(newP) };
   localStorage.setItem("ws_auth", JSON.stringify(adminAuth));
   await pushCloudData();
   document.getElementById("newAdminUser").value = "";
   document.getElementById("newAdminPass").value = "";
-  alert("Admin login updated! Use your new credentials next time you log in.");
+  alert("Admin login updated!");
 }
 
 async function pullCloudData() {
@@ -102,6 +122,8 @@ async function pullCloudData() {
     if (data.record) {
       if (data.record.products && data.record.products.length) products = data.record.products;
       if (data.record.deliveryZones && data.record.deliveryZones.length) deliveryZones = data.record.deliveryZones;
+      if (data.record.orders) orders = data.record.orders;
+      if (data.record.storeMeta) storeMeta = data.record.storeMeta;
       if (data.record.adminAuth) adminAuth = data.record.adminAuth;
       document.getElementById("syncStatus").textContent = "Cloud Live";
     }
@@ -111,20 +133,19 @@ async function pullCloudData() {
 async function pushCloudData() {
   localStorage.setItem("ws_products", JSON.stringify(products));
   localStorage.setItem("ws_zones", JSON.stringify(deliveryZones));
+  localStorage.setItem("ws_orders", JSON.stringify(orders));
+  localStorage.setItem("ws_meta", JSON.stringify(storeMeta));
   const { binId, apiKey } = STORE_CONFIG.cloudSync || {};
   if (!binId || !apiKey) return;
   try {
     await fetch(`https://jsonbin.io{binId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", "X-Master-Key": apiKey },
-      body: JSON.stringify({ products, deliveryZones, adminAuth })
+      body: JSON.stringify({ products, deliveryZones, orders, storeMeta, adminAuth })
     });
     document.getElementById("syncStatus").textContent = "Synced ✓";
-  } catch (e) {
-    alert("Saved locally. Check internet to sync online.");
-  }
+  } catch (e) {}
 }
-
 function renderBanners() {
   const b = STORE_CONFIG.banners[bannerIndex];
   document.getElementById("promoTag").textContent = b.tag;
@@ -241,7 +262,7 @@ function updateCartTotals() {
   document.getElementById("grandTotalText").textContent = `${c}${(subTotal + delFee).toFixed(2)}`;
 }
 
-function sendWhatsAppOrder() {
+async function sendWhatsAppOrder() {
   if (cart.length === 0) return;
   const name = document.getElementById("custName").value.trim() || "Customer";
   const address = document.getElementById("custAddress").value.trim() || "Not specified";
@@ -252,20 +273,81 @@ function sendWhatsAppOrder() {
   const c = STORE_CONFIG.currency;
 
   let subTotal = 0;
+  const summaryParts = [];
   const itemLines = cart.map((item, idx) => {
     const p = products.find((prod) => prod.id === item.id);
     const lineTotal = p.price * item.qty;
     subTotal += lineTotal;
+    summaryParts.push(`${p.name} (x${item.qty})`);
     return `${idx + 1}. ${p.name} x${item.qty} — ${c}${lineTotal.toFixed(2)}`;
   }).join("\n");
 
-  const message = `🧾 *NEW ORDER - ${STORE_CONFIG.storeName}*\n------------------------------\n*Customer:* ${name}\n*Delivery:* ${delLabel}\n*Location:* ${address}\n${note ? `*Note:* ${note}\n` : ""}------------------------------\n${itemLines}\n------------------------------\nSubtotal: ${c}${subTotal.toFixed(2)}\nDelivery: ${c}${delFee.toFixed(2)}\n*TOTAL DUE: ${c}${(subTotal + delFee).toFixed(2)}*\n------------------------------\nKindly confirm availability to complete payment.`;
-  window.location.href = `https://wa.me{STORE_CONFIG.whatsappNumber}?text=${encodeURIComponent(message)}`;
+  const grandTotal = subTotal + delFee;
+
+  // Log incoming order into Admin Dashboard
+  orders.unshift({
+    id: Date.now(),
+    customer: name,
+    location: address,
+    items: summaryParts.join(", "),
+    total: grandTotal,
+    status: "Pending",
+    date: new Date().toLocaleDateString()
+  });
+  await pushCloudData();
+
+  const message = `🧾 *NEW ORDER - ${storeMeta.storeName}*\n------------------------------\n*Customer:* ${name}\n*Delivery:* ${delLabel}\n*Location:* ${address}\n${note ? `*Note:* ${note}\n` : ""}------------------------------\n${itemLines}\n------------------------------\nSubtotal: ${c}${subTotal.toFixed(2)}\nDelivery: ${c}${delFee.toFixed(2)}\n*TOTAL DUE: ${c}${grandTotal.toFixed(2)}*\n------------------------------\nKindly confirm availability to complete payment.`;
+  window.location.href = `https://wa.me/${storeMeta.whatsappNumber}?text=${encodeURIComponent(message)}`;
 }
 
 function openDirectWhatsApp() {
-  const msg = `Hello ${STORE_CONFIG.storeName}! I visited your online store and would like to make an inquiry.`;
-  window.location.href = `https://wa.me{STORE_CONFIG.whatsappNumber}?text=${encodeURIComponent(msg)}`;
+  const msg = `Hello ${storeMeta.storeName}! I visited your online store and would like to make an inquiry.`;
+  window.location.href = `https://wa.me/${storeMeta.whatsappNumber}?text=${encodeURIComponent(msg)}`;
+}
+
+/* Dashboard Stats & Order Management */
+function renderDashboardStats() {
+  const c = STORE_CONFIG.currency;
+  const revenue = orders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+  document.getElementById("statOrders").textContent = orders.length;
+  document.getElementById("statRevenue").textContent = `${c}${revenue}`;
+  document.getElementById("statProducts").textContent = products.length;
+}
+
+function renderAdminOrders() {
+  const box = document.getElementById("adminOrdersList");
+  if (!orders.length) {
+    box.innerHTML = `<p style="font-size:12.5px; color:#94A3B8;">No incoming orders yet. Orders submitted at checkout appear here automatically.</p>`;
+    return;
+  }
+  box.innerHTML = orders.map((o) => `
+    <div class="order-card-item">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <strong>${o.customer} • ${STORE_CONFIG.currency}${o.total}</strong>
+        <span class="status-pill ${o.status === "Completed" ? "done" : ""}">${o.status}</span>
+      </div>
+      <div style="color:#CBD5E1; margin-bottom:4px;">${o.items}</div>
+      <div style="color:#94A3B8; font-size:11.5px; margin-bottom:6px;">📍 ${o.location} (${o.date})</div>
+      <div style="display:flex; gap:12px;">
+        <button class="link-btn" onclick="toggleOrderStatus(${o.id})">${o.status === "Pending" ? "✓ Mark Completed" : "↺ Set Pending"}</button>
+        <button class="link-btn danger" onclick="deleteOrder(${o.id})">Delete</button>
+      </div>
+    </div>`).join("");
+}
+
+async function toggleOrderStatus(id) {
+  const ord = orders.find((o) => o.id === id);
+  if (!ord) return;
+  ord.status = ord.status === "Pending" ? "Completed" : "Pending";
+  await pushCloudData();
+  renderAdminOrders();
+}
+
+async function deleteOrder(id) {
+  orders = orders.filter((o) => o.id !== id);
+  await pushCloudData();
+  renderDashboardStats();
+  renderAdminOrders();
 }
 
 function openProductModal(id) {
@@ -327,11 +409,11 @@ async function addRealProduct() {
   document.getElementById("adminPrice").value = "";
   document.getElementById("adminOldPrice").value = "";
   document.getElementById("adminDesc").value = "";
-  renderHomeProducts(); renderAllProducts(); renderAdminProductList();
+  renderHomeProducts(); renderAllProducts(); renderDashboardStats(); renderAdminProductList();
   alert("Product published to store!");
 }
 
-async function deleteProduct(id) { products = products.filter((p) => p.id !== id); await pushCloudData(); renderHomeProducts(); renderAllProducts(); renderAdminProductList(); }
+async function deleteProduct(id) { products = products.filter((p) => p.id !== id); await pushCloudData(); renderHomeProducts(); renderAllProducts(); renderDashboardStats(); renderAdminProductList(); }
 
 function renderAdminProductList() {
   document.getElementById("adminProductList").innerHTML = products.map((p) => `<div class="admin-item-row"><span><strong>${p.name}</strong> (${STORE_CONFIG.currency}${p.price})</span><button class="link-btn danger" onclick="deleteProduct(${p.id})">Delete</button></div>`).join("");
@@ -356,7 +438,7 @@ function openFullAiPage() {
   document.getElementById("aiFullPage").classList.remove("hidden");
   if (!aiInitialized) {
     aiInitialized = true;
-    appendAiBubble(`Hi! 👋 Welcome to <b>${STORE_CONFIG.storeName}</b>. Ask me about product prices, delivery fees, or how to order!`, "bot");
+    appendAiBubble(`Hi! 👋 Welcome to <b>${storeMeta.storeName}</b>. Ask me about product prices, delivery fees, or how to order!`, "bot");
   }
 }
 
@@ -384,7 +466,7 @@ function appendAiBubble(text, sender) {
 function generateStoreAiReply(q) {
   const c = STORE_CONFIG.currency;
   if (q.includes("deliver") || q.includes("shipping") || q.includes("fee") || q.includes("rider")) return `Here are our current delivery rates:\n${deliveryZones.map((z) => `• ${z.name}: <b>${c}${z.fee}</b>`).join("\n")}\n\n${STORE_CONFIG.deliveryInfo}`;
-  if (q.includes("where") || q.includes("locat") || q.includes("shop") || q.includes("address")) return `📍 We operate in <b>${STORE_CONFIG.location}</b>. ${STORE_CONFIG.deliveryInfo}`;
+  if (q.includes("where") || q.includes("locat") || q.includes("shop") || q.includes("address")) return `📍 We operate in <b>${storeMeta.location}</b>. ${STORE_CONFIG.deliveryInfo}`;
   if (q.includes("order") || q.includes("buy") || q.includes("pay") || q.includes("momo")) return `Ordering is super easy:\n1. Tap <b>Add +</b> on any item.\n2. Open the <b>Cart</b> tab to see your receipt.\n3. Enter your location & tap <b>Send Receipt to WhatsApp</b> to confirm and pay!`;
   const matched = products.filter((p) => q.includes(p.name.toLowerCase()) || p.name.toLowerCase().split(" ").some((w) => w.length > 3 && q.includes(w)) || q.includes(p.category.toLowerCase()));
   if (matched.length > 0) return `Here is what we have in stock:\n${matched.slice(0, 3).map((p) => `• <b>${p.name}</b> — ${c}${p.price} (${p.desc})`).join("\n")}\n\nTap <b>Add +</b> on the item to add it to your cart!`;

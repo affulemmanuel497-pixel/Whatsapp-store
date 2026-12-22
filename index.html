@@ -146,18 +146,15 @@
           </button>
         </div>
 
-        <!-- STORE ADMIN LOGIN CARD (Shown only when ?admin=true is opened) -->
+        <!-- STORE ADMIN LOGIN CARD -->
         <div id="adminLoginCard" class="login-card hidden">
           <div class="shield-badge">🛡️</div>
           <h3>STORE ADMIN LOGIN</h3>
           <p class="login-sub">Authorised store management only</p>
-
           <label class="field-label">Admin username</label>
           <input type="text" id="loginUser" class="text-field" placeholder="Enter username" />
-
           <label class="field-label">Admin password</label>
           <input type="password" id="loginPass" class="text-field" placeholder="Enter password" onkeydown="if(event.key==='Enter') handleAdminLogin()" />
-
           <button class="wa-order-btn" style="margin-top:6px;" onclick="handleAdminLogin()">Login to dashboard</button>
         </div>
 
@@ -168,11 +165,34 @@
             <button class="link-btn danger" onclick="logoutAdmin()">Logout</button>
           </div>
 
+          <!-- 1. SALES & OVERVIEW STATS -->
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-lbl">ORDERS</span>
+              <strong id="statOrders" class="stat-val">0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-lbl">REVENUE</span>
+              <strong id="statRevenue" class="stat-val">GH₵0</strong>
+            </div>
+            <div class="stat-box">
+              <span class="stat-lbl">PRODUCTS</span>
+              <strong id="statProducts" class="stat-val">0</strong>
+            </div>
+          </div>
+
+          <!-- 2. INCOMING ORDER MANAGEMENT -->
           <div class="info-card" style="margin-bottom:14px;">
             <div class="section-head">
-              <h4>+ Upload New Product</h4>
+              <h4>🧾 Recent Orders</h4>
               <span id="syncStatus" class="verified-pill">Ready</span>
             </div>
+            <div id="adminOrdersList"></div>
+          </div>
+
+          <!-- 3. UPLOAD NEW PRODUCT -->
+          <div class="info-card" style="margin-bottom:14px;">
+            <h4 style="margin-bottom:10px;">+ Upload New Product</h4>
             <label class="field-label">1. Select Photo from Gallery</label>
             <input type="file" id="prodImageInput" accept="image/*" class="text-field" onchange="previewUploadImage(event)" />
             <img id="uploadPreview" class="upload-preview hidden" alt="Preview" />
@@ -200,12 +220,26 @@
             <button class="wa-order-btn" onclick="addRealProduct()">Publish Product Now</button>
           </div>
 
+          <!-- 4. STORE SETTINGS -->
+          <div class="info-card" style="margin-bottom:14px;">
+            <h4 style="margin-bottom:8px;">⚙️ Store Settings</h4>
+            <label class="field-label">Store Name</label>
+            <input type="text" id="setStoreName" class="text-field" />
+            <label class="field-label">WhatsApp Number (e.g. 233240000000)</label>
+            <input type="tel" id="setWhatsapp" class="text-field" />
+            <label class="field-label">Store Location</label>
+            <input type="text" id="setLocation" class="text-field" />
+            <button class="promo-cta full-w" onclick="saveStoreSettings()">Save Store Settings</button>
+          </div>
+
+          <!-- 5. DELIVERY ZONE FEES -->
           <div class="info-card" style="margin-bottom:14px;">
             <h4 style="margin-bottom:8px;">🚚 Delivery Zone Fees (GH₵)</h4>
             <div id="adminDeliveryList"></div>
             <button class="promo-cta full-w" style="margin-top:8px;" onclick="saveDeliveryFees()">Save Delivery Fees</button>
           </div>
 
+          <!-- 6. MANAGE PRODUCTS -->
           <div class="info-card" style="margin-bottom:14px;">
             <div class="section-head">
               <h4>📦 Manage Products</h4>
@@ -214,7 +248,7 @@
             <div id="adminProductList"></div>
           </div>
 
-          <!-- SELF-SERVICE CHANGE PASSWORD -->
+          <!-- 7. CHANGE ADMIN LOGIN -->
           <div class="info-card">
             <h4 style="margin-bottom:8px;">🔐 Change Admin Login</h4>
             <label class="field-label">New Username</label>

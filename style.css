@@ -127,3 +127,10 @@ body { background: #070B12; color: #F3F4F6; display: flex; justify-content: cent
 .shield-badge { width: 46px; height: 46px; border-radius: 50%; background: #064E3B; border: 1px solid #22C55E; display: grid; place-items: center; font-size: 22px; margin: 0 auto 10px; }
 .login-card h3 { text-align: center; font-size: 16px; font-weight: 800; letter-spacing: 0.4px; color: #FFFFFF; }
 .login-sub { text-align: center; font-size: 12px; color: #94A3B8; margin-bottom: 16px; }
+.stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.stat-box { background: #162032; border: 1px solid #263349; border-radius: 12px; padding: 12px 8px; text-align: center; }
+.stat-lbl { display: block; font-size: 10px; font-weight: 700; color: #94A3B8; margin-bottom: 4px; }
+.stat-val { font-size: 15px; font-weight: 900; color: #4ADE80; }
+.order-card-item { padding: 10px 0; border-bottom: 1px solid #263349; font-size: 12.5px; }
+.status-pill { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: #422006; color: #FACC15; }
+.status-pill.done { background: #064E3B; color: #4ADE80; }
