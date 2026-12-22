@@ -407,15 +407,19 @@ async function sendWhatsAppOrder() {
     note ? `*Note:* ${note}` : ""
   ].filter(Boolean).join("\n");
 
-    const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
-  window.open("https://whatsapp.com" + phone + "&text=" + encodeURIComponent(msg), "_blank");
+        const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
+  const waUrl = "https://whatsapp.com" + phone + "&text=" + encodeURIComponent(msg);
+  window.location.href = waUrl;
 }
 
 function openWhatsAppChat() {
   const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
   const text = "Hello " + storeMeta.storeName + ", I have a question about your products.";
-  window.open("https://whatsapp.com" + phone + "&text=" + encodeURIComponent(text), "_blank");
+  const waUrl = "https://whatsapp.com" + phone + "&text=" + encodeURIComponent(text);
+  window.location.href = waUrl;
 }
+
+
 
 
 /* ================= FULL-SCREEN AI ASSISTANT ================= */
