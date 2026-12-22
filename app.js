@@ -407,17 +407,20 @@ async function sendWhatsAppOrder() {
     note ? `*Note:* ${note}` : ""
   ].filter(Boolean).join("\n");
 
-        const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
-  const waUrl = "https://whatsapp.com" + phone + "&text=" + encodeURIComponent(msg);
-  window.location.href = waUrl;
+          const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
+  const waHost = "https://whatsapp.com";
+  const waPath = "/send?phone=";
+  window.location.href = "https://" + waHost + waPath + phone + "&text=" + encodeURIComponent(msg);
 }
 
 function openWhatsAppChat() {
   const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
   const text = "Hello " + storeMeta.storeName + ", I have a question about your products.";
-  const waUrl = "https://whatsapp.com" + phone + "&text=" + encodeURIComponent(text);
-  window.location.href = waUrl;
+  const waHost = "https://whatsapp.com";
+  const waPath = "/send?phone=";
+  window.location.href = "https://" + waHost + waPath + phone + "&text=" + encodeURIComponent(text);
 }
+
 
 
 
