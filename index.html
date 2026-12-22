@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>WhatsApp Mini Storefront</title>
+  <title>WhatsApp Storefront</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
-  <!-- ================= BUYER STOREFRONT SHELL ================= -->
+  <!-- ================= BUYER STOREFRONT ================= -->
   <div id="buyerAppShell" class="app-shell">
     <header class="top-header">
       <div class="header-row">
@@ -85,7 +85,6 @@
         <h3>My Cart</h3>
         <button class="link-btn danger" onclick="clearCart()">Clear All</button>
       </div>
-
       <div id="cartItemsList" class="cart-list"></div>
 
       <div id="checkoutSection" class="checkout-box hidden">
@@ -125,7 +124,6 @@
         </div>
       </div>
     </main>
-
     <!-- SAVED TAB -->
     <main id="tab-saved" class="tab-view">
       <div class="section-head">
@@ -135,7 +133,7 @@
       <div id="savedGrid" class="product-grid"></div>
     </main>
 
-    <!-- INFO TAB (CLEAN FOR BUYERS ONLY) -->
+    <!-- INFO TAB (BUYER ONLY) -->
     <main id="tab-info" class="tab-view">
       <div class="info-card">
         <h3>Store Information</h3>
@@ -143,7 +141,6 @@
         <p><strong>🚚 Delivery:</strong> <span id="infoDelivery">-</span></p>
         <p><strong>🔄 Return Policy:</strong> <span id="infoReturn">-</span></p>
       </div>
-
       <div class="form-stack" style="margin-top: 14px;">
         <button class="primary-btn full-w" onclick="openWhatsAppChat()">💬 Chat with Seller on WhatsApp</button>
         <button class="outline-btn full-w" onclick="openAiFullscreen()">🤖 Ask Store AI Assistant</button>
@@ -215,85 +212,145 @@
       </div>
     </div>
   </section>
+
   <!-- ================= SECRET ADMIN PORTAL (?admin=true ONLY) ================= -->
   <section id="adminPortalShell" class="admin-shell hidden">
 
-    <!-- 1. FIRST-TIME OWNER REGISTRATION -->
-    <div id="adminRegisterCard" class="auth-card hidden">
-      <div class="shield-badge">🛡</div>
-      <h3>Create Store Owner Account</h3>
-      <p class="login-sub">Set up your private admin access for this store</p>
-      <div class="form-stack">
-        <input type="text" id="regStoreName" class="field-input" placeholder="Your Store Name *" />
-        <input type="text" id="regUser" class="field-input" placeholder="Create Admin Username *" />
-        <input type="password" id="regPass" class="field-input" placeholder="Create Password (min 4 chars) *" />
-        <input type="password" id="regPassConfirm" class="field-input" placeholder="Confirm Password *" />
-        <input type="password" id="regPin" class="field-input" maxlength="6" inputmode="numeric" placeholder="Create 4-Digit Quick PIN *" />
-        <button class="primary-btn full-w" onclick="handleAdminRegister()">Create Account & Continue</button>
+    <!-- 1. SPACIOUS OWNER REGISTRATION -->
+    <div id="adminRegisterCard" class="auth-screen hidden">
+      <div class="auth-hero">
+        <div class="shield-badge large">🛡</div>
+        <h2>Create Owner Account</h2>
+        <p class="login-sub">Set up your private store admin access in 30 seconds</p>
+      </div>
+
+      <div class="form-stack large-gap">
+        <div class="input-group">
+          <label class="field-label">Store Name</label>
+          <input type="text" id="regStoreName" class="field-input big-input" placeholder="e.g. Star Kicks & Tech" />
+        </div>
+
+        <div class="input-group">
+          <label class="field-label">Admin Username</label>
+          <input type="text" id="regUser" class="field-input big-input" placeholder="Choose a username" />
+        </div>
+
+        <div class="input-group">
+          <label class="field-label">Password</label>
+          <input type="password" id="regPass" class="field-input big-input" placeholder="Minimum 4 characters" />
+        </div>
+
+        <div class="input-group">
+          <label class="field-label">Confirm Password</label>
+          <input type="password" id="regPassConfirm" class="field-input big-input" placeholder="Re-enter your password" />
+        </div>
+
+        <div class="input-group">
+          <label class="field-label">4-Digit Quick PIN</label>
+          <input type="password" id="regPin" class="field-input big-input" maxlength="6" inputmode="numeric" placeholder="e.g. 1234" />
+        </div>
+
+        <div class="input-group">
+          <label class="field-label">Security Question (For Password Recovery)</label>
+          <select id="regSecQuestion" class="field-input big-input">
+            <option value="What city were you born in?">What city were you born in?</option>
+            <option value="What is your favorite football team?">What is your favorite football team?</option>
+            <option value="What was your first phone model?">What was your first phone model?</option>
+            <option value="What is your mother's first name?">What is your mother's first name?</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label class="field-label">Security Answer</label>
+          <input type="text" id="regSecAnswer" class="field-input big-input" placeholder="Your secret answer" />
+        </div>
+
+        <button class="primary-btn full-w big-btn" onclick="handleAdminRegister()">Create Account & Open Dashboard</button>
       </div>
     </div>
 
-    <!-- 2. RECOVERY CODE BACKUP SCREEN -->
-    <div id="adminRecoveryShowCard" class="auth-card hidden">
-      <div class="shield-badge">🔑</div>
-      <h3>Save Your Recovery Code</h3>
-      <p class="login-sub">Use this code anytime to reset your password or PIN instantly.</p>
-      <div id="generatedRecoveryCode" class="recovery-code-box">XXXX-XXXX</div>
-      <div class="form-stack">
-        <button class="outline-btn full-w" onclick="copyRecoveryCode()">📋 Copy Recovery Code</button>
-        <button class="primary-btn full-w" onclick="finishSetupAndOpen()">I Saved It — Open Dashboard</button>
+    <!-- 2. SPACIOUS LOCK SCREEN (BIOMETRICS / PIN / PASSWORD) -->
+    <div id="adminLoginCard" class="auth-screen hidden">
+      <div class="auth-hero">
+        <div class="shield-badge large">🔒</div>
+        <h2>Admin Unlock</h2>
+        <p class="login-sub">Verify your identity to manage your store</p>
       </div>
-    </div>
 
-    <!-- 3. ADMIN LOCK SCREEN (BIOMETRICS / PIN / PASSWORD) -->
-    <div id="adminLoginCard" class="auth-card hidden">
-      <div class="shield-badge">🔒</div>
-      <h3>Store Admin Unlock</h3>
-      <p class="login-sub">Verify identity to manage products & orders</p>
-
-      <div class="form-stack">
-        <button id="biometricUnlockBtn" class="bio-btn full-w hidden" onclick="unlockWithBiometrics()">
+      <div class="form-stack large-gap">
+        <button id="biometricUnlockBtn" class="bio-btn full-w big-btn hidden" onclick="unlockWithBiometrics()">
           👆 Unlock with Fingerprint / Face ID
         </button>
 
-        <div class="pin-row">
-          <input type="password" id="loginPinInput" class="field-input" maxlength="6" inputmode="numeric" placeholder="Enter 4-Digit PIN" onkeydown="if(event.key==='Enter') handlePinLogin()" />
-          <button class="primary-btn" onclick="handlePinLogin()">PIN</button>
+        <div class="input-group">
+          <label class="field-label">Quick PIN</label>
+          <div class="pin-row">
+            <input type="password" id="loginPinInput" class="field-input big-input" maxlength="6" inputmode="numeric" placeholder="Enter PIN" onkeydown="if(event.key==='Enter') handlePinLogin()" />
+            <button class="primary-btn big-btn" onclick="handlePinLogin()">Unlock</button>
+          </div>
         </div>
 
-        <div class="divider-label">OR USE PASSWORD</div>
+        <div class="divider-label">OR LOGIN WITH PASSWORD</div>
 
-        <input type="text" id="loginUser" class="field-input" placeholder="Admin Username" />
-        <input type="password" id="loginPass" class="field-input" placeholder="Admin Password" onkeydown="if(event.key==='Enter') handlePasswordLogin()" />
-        <button class="outline-btn full-w" onclick="handlePasswordLogin()">Unlock with Password</button>
+        <div class="input-group">
+          <label class="field-label">Username</label>
+          <input type="text" id="loginUser" class="field-input big-input" placeholder="Enter username" />
+        </div>
+
+        <div class="input-group">
+          <label class="field-label">Password</label>
+          <input type="password" id="loginPass" class="field-input big-input" placeholder="Enter password" onkeydown="if(event.key==='Enter') handlePasswordLogin()" />
+        </div>
+
+        <button class="outline-btn full-w big-btn" onclick="handlePasswordLogin()">Login with Password</button>
 
         <div class="auth-footer-links">
-          <button class="link-btn" onclick="showResetCard()">Forgot Password / PIN?</button>
+          <button class="link-btn" onclick="showResetCard()">Forgot Password?</button>
           <button class="link-btn" onclick="exitAdminToStore()">← Buyer Store</button>
         </div>
       </div>
     </div>
 
-    <!-- 4. EASY PASSWORD & PIN RESET -->
-    <div id="adminResetCard" class="auth-card hidden">
-      <div class="shield-badge">♻️</div>
-      <h3>Reset Password & PIN</h3>
-      <p class="login-sub">Enter your Recovery Code to set new credentials</p>
-      <div class="form-stack">
-        <input type="text" id="resetCodeInput" class="field-input" placeholder="Enter Recovery Code (e.g. A1B2-C3D4)" />
-        <input type="password" id="resetNewPass" class="field-input" placeholder="New Password (min 4 chars)" />
-        <input type="password" id="resetNewPin" class="field-input" maxlength="6" inputmode="numeric" placeholder="New 4-Digit Quick PIN" />
-        <button class="primary-btn full-w" onclick="handleAdminReset()">Reset & Unlock Now</button>
-        <button class="link-btn" onclick="showLockCard()">← Back to Unlock</button>
+    <!-- 3. PROFESSIONAL FORGOT PASSWORD RESET -->
+    <div id="adminResetCard" class="auth-screen hidden">
+      <div class="auth-hero">
+        <div class="shield-badge large">🔑</div>
+        <h2>Reset Password & PIN</h2>
+        <p id="resetQuestionLabel" class="login-sub">Answer your security question below</p>
+      </div>
+
+      <div class="form-stack large-gap">
+        <div class="input-group">
+          <label class="field-label">Your Security Answer</label>
+          <input type="text" id="resetSecAnswerInput" class="field-input big-input" placeholder="Enter your answer" />
+        </div>
+
+        <div class="input-group">
+          <label class="field-label">New Password</label>
+          <input type="password" id="resetNewPass" class="field-input big-input" placeholder="Minimum 4 characters" />
+        </div>
+
+        <div class="input-group">
+          <label class="field-label">Confirm New Password</label>
+          <input type="password" id="resetNewPassConfirm" class="field-input big-input" placeholder="Re-enter new password" />
+        </div>
+
+        <div class="input-group">
+          <label class="field-label">New 4-Digit PIN</label>
+          <input type="password" id="resetNewPin" class="field-input big-input" maxlength="6" inputmode="numeric" placeholder="e.g. 1234" />
+        </div>
+
+        <button class="primary-btn full-w big-btn" onclick="handleAdminReset()">Reset & Unlock Dashboard</button>
+        <button class="link-btn" onclick="showLockCard()">← Back to Login</button>
       </div>
     </div>
 
-    <!-- 5. UNLOCKED ADMIN DASHBOARD (SEPARATE TABS) -->
+    <!-- 4. UNLOCKED ADMIN DASHBOARD (4 CLEAN TABS) -->
     <div id="adminDashboard" class="hidden">
       <header class="admin-top-bar">
         <div>
           <h2>⚡ Admin Dashboard</h2>
-          <span class="muted-count">Private Store Management</span>
+          <span class="muted-count">Store Management</span>
         </div>
         <div class="admin-top-actions">
           <button class="outline-btn small-btn" onclick="exitAdminToStore()">Store</button>
@@ -301,7 +358,6 @@
         </div>
       </header>
 
-      <!-- ADMIN TAB BAR -->
       <div class="admin-tabs-bar">
         <button class="admin-tab-btn active" data-atab="overview" onclick="switchAdminTab('overview')">📊 Orders</button>
         <button class="admin-tab-btn" data-atab="products" onclick="switchAdminTab('products')">📦 Products</button>
@@ -309,7 +365,7 @@
         <button class="admin-tab-btn" data-atab="security" onclick="switchAdminTab('security')">🔐 Security</button>
       </div>
 
-      <!-- TAB 1: OVERVIEW & ORDERS -->
+      <!-- TAB 1: ORDERS -->
       <div id="atab-overview" class="admin-subview">
         <div class="stats-grid">
           <div class="stat-box">
@@ -325,7 +381,6 @@
             <span id="statProducts" class="stat-val">0</span>
           </div>
         </div>
-
         <section class="admin-card">
           <div class="section-head">
             <h4>🧾 Recent Orders</h4>
@@ -345,21 +400,21 @@
             <label class="file-upload-box">
               <input type="file" id="prodImageInput" accept="image/*" onchange="handleProductImageSelect(event)" hidden />
               <img id="prodImagePreview" class="upload-preview hidden" alt="Preview" />
-              <span id="uploadPlaceholder">📷 Tap to Select Photo from Gallery</span>
+              <span id="uploadPlaceholder">📷 Tap to Select Photo</span>
             </label>
-            <input type="text" id="prodName" class="field-input" placeholder="Product Name *" />
+            <input type="text" id="prodName" class="field-input big-input" placeholder="Product Name *" />
             <div class="two-col">
-              <input type="number" id="prodPrice" class="field-input" placeholder="Price (GH₵) *" />
-              <input type="number" id="prodOldPrice" class="field-input" placeholder="Old Price (Optional)" />
+              <input type="number" id="prodPrice" class="field-input big-input" placeholder="Price (GH₵) *" />
+              <input type="number" id="prodOldPrice" class="field-input big-input" placeholder="Old Price" />
             </div>
-            <select id="prodCategory" class="field-input">
+            <select id="prodCategory" class="field-input big-input">
               <option value="Jerseys">Jerseys</option>
               <option value="Sneakers">Sneakers</option>
               <option value="Tech">Tech</option>
               <option value="Combos">Combos</option>
             </select>
-            <input type="text" id="prodDesc" class="field-input" placeholder="Details / Sizes Available" />
-            <button class="primary-btn full-w" onclick="publishProduct()">Publish Product Now</button>
+            <input type="text" id="prodDesc" class="field-input big-input" placeholder="Details / Sizes Available" />
+            <button class="primary-btn full-w big-btn" onclick="publishProduct()">Publish Product</button>
           </div>
         </section>
 
@@ -372,49 +427,46 @@
         </section>
       </div>
 
-      <!-- TAB 3: SETTINGS & DELIVERY -->
+      <!-- TAB 3: SETTINGS -->
       <div id="atab-settings" class="admin-subview hidden">
         <section class="admin-card">
           <div class="section-head">
             <h4>⚙️ Store Settings</h4>
           </div>
           <div class="form-stack">
-            <input type="text" id="setStoreName" class="field-input" placeholder="Store Name" />
-            <input type="text" id="setWhatsapp" class="field-input" placeholder="WhatsApp Number (e.g. 233240000000)" />
-            <input type="text" id="setLocation" class="field-input" placeholder="Store Location" />
-            <input type="text" id="setDeliveryInfo" class="field-input" placeholder="Delivery Info" />
-            <input type="text" id="setReturnPolicy" class="field-input" placeholder="Return Policy" />
-            <button class="primary-btn full-w" onclick="saveStoreSettings()">Save Store Settings</button>
+            <input type="text" id="setStoreName" class="field-input big-input" placeholder="Store Name" />
+            <input type="text" id="setWhatsapp" class="field-input big-input" placeholder="WhatsApp Number (233...)" />
+            <input type="text" id="setLocation" class="field-input big-input" placeholder="Store Location" />
+            <input type="text" id="setDeliveryInfo" class="field-input big-input" placeholder="Delivery Info" />
+            <input type="text" id="setReturnPolicy" class="field-input big-input" placeholder="Return Policy" />
+            <button class="primary-btn full-w big-btn" onclick="saveStoreSettings()">Save Settings</button>
           </div>
         </section>
 
         <section class="admin-card">
           <div class="section-head">
-            <h4>🚚 Delivery Zone Fees (GH₵)</h4>
+            <h4>🚚 Delivery Fees (GH₵)</h4>
             <button class="link-btn" onclick="addDeliveryZonePrompt()">+ Add Zone</button>
           </div>
           <div id="adminDeliveryList" class="form-stack"></div>
         </section>
       </div>
 
-      <!-- TAB 4: SECURITY & BIOMETRICS -->
+      <!-- TAB 4: SECURITY -->
       <div id="atab-security" class="admin-subview hidden">
         <section class="admin-card">
           <div class="section-head">
-            <h4>🔐 Security, Biometrics & Password</h4>
+            <h4>🔐 Biometrics & Credentials</h4>
           </div>
           <div class="form-stack">
-            <button id="setupBioBtn" class="bio-btn full-w" onclick="registerDeviceBiometrics()">
-              👆 Enable Fingerprint / Face ID Unlock
+            <button id="setupBioBtn" class="bio-btn full-w big-btn" onclick="registerDeviceBiometrics()">
+              👆 Enable Fingerprint / Face ID
             </button>
-            <p id="bioStatusText" class="muted-count">Use your phone's lock screen sensor for 1-tap login.</p>
-
-            <input type="text" id="newAdminUser" class="field-input" placeholder="New Username (leave blank to keep)" />
-            <input type="text" id="newAdminUser" class="field-input" placeholder="New Username (leave blank to keep)" />
-            <input type="password" id="newAdminPass" class="field-input" placeholder="New Password (leave blank to keep)" />
-            <input type="password" id="newAdminPin" class="field-input" maxlength="6" inputmode="numeric" placeholder="New 4-Digit PIN (leave blank to keep)" />
-            <button class="primary-btn full-w" onclick="updateAdminCredentials()">Update Login Credentials</button>
-            <button class="outline-btn full-w" onclick="viewCurrentRecoveryCode()">🔑 View My Recovery Code</button>
+            <p id="bioStatusText" class="muted-count">1-tap login with your phone sensor.</p>
+            <input type="text" id="newAdminUser" class="field-input big-input" placeholder="New Username (optional)" />
+            <input type="password" id="newAdminPass" class="field-input big-input" placeholder="New Password (optional)" />
+            <input type="password" id="newAdminPin" class="field-input big-input" maxlength="6" inputmode="numeric" placeholder="New 4-Digit PIN (optional)" />
+            <button class="primary-btn full-w big-btn" onclick="updateAdminCredentials()">Save Credentials</button>
           </div>
         </section>
       </div>

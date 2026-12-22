@@ -979,3 +979,55 @@ body {
   color: #052E16;
   border-color: #22C55E;
 }
+/* SPACIOUS PROFESSIONAL AUTH SCREENS */
+.auth-screen {
+  padding: 12px 4px 28px;
+}
+
+.auth-hero {
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+.auth-hero h2 {
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.shield-badge.large {
+  width: 60px;
+  height: 60px;
+  font-size: 28px;
+  border-radius: 18px;
+  margin-bottom: 14px;
+}
+
+.form-stack.large-gap {
+  gap: 15px;
+}
+
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #CBD5E1;
+  padding-left: 2px;
+}
+
+.big-input {
+  padding: 14px 14px;
+  font-size: 15px;
+  border-radius: 13px;
+}
+
+.big-btn {
+  padding: 14px 18px;
+  font-size: 15px;
+  border-radius: 13px;
+}

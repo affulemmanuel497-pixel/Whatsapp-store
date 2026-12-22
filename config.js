@@ -7,10 +7,9 @@ const STORE_CONFIG = {
   deliveryInfo: "Same-day dispatch in Accra/Kumasi • 24-48hrs nationwide",
   returnPolicy: "7-day exchange for size issues or defects",
 
-  // Optional: Add JSONBin.io details so products & settings sync across devices
   cloudSync: {
-    binId: "",
-    apiKey: ""
+    binId: "6b2acfae20bef432c73fcb69",
+    apiKey: "$2a$10$f3ArNrFPm1HPzXGoipWmS.PKcm3ODTGtMMVHsHENyIvMLu6uxW/em"
   },
 
   banners: [

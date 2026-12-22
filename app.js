@@ -39,16 +39,6 @@ async function sha256(str) {
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function generateRecoveryCode() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let part1 = "", part2 = "";
-  for (let i = 0; i < 4; i++) {
-    part1 += chars[Math.floor(Math.random() * chars.length)];
-    part2 += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return `${part1}-${part2}`;
-}
-
 async function pullCloudData() {
   const { binId, apiKey } = STORE_CONFIG.cloudSync || {};
   if (!binId || !apiKey) return;
@@ -86,7 +76,6 @@ async function pushCloudData() {
     console.warn("Cloud sync skipped");
   }
 }
-
 /* ================= STORE BRANDING & BUYER UI ================= */
 function applyStoreBranding() {
   const name = storeMeta.storeName || STORE_CONFIG.storeName;
@@ -209,7 +198,6 @@ function renderReviews() {
     </div>
   `).join("");
 }
-
 /* ================= MODAL, SAVED & CART ================= */
 function openProductModal(id) {
   const p = products.find((item) => item.id === id);
@@ -488,13 +476,13 @@ function generateStoreAiReply(q) {
   }
   return `I can help with **product prices**, **delivery fees**, **store location**, or **how to order**. Tap a quick button below or ask away!`;
 }
+
 /* ================= SECRET ADMIN PORTAL (?admin=true ONLY) ================= */
 function hideAllAdminCards() {
-  document.getElementById("adminRegisterCard").classList.add("hidden");
-  document.getElementById("adminRecoveryShowCard").classList.add("hidden");
-  document.getElementById("adminLoginCard").classList.add("hidden");
-  document.getElementById("adminResetCard").classList.add("hidden");
-  document.getElementById("adminDashboard").classList.add("hidden");
+  document.getElementById("adminRegisterCard")?.classList.add("hidden");
+  document.getElementById("adminLoginCard")?.classList.add("hidden");
+  document.getElementById("adminResetCard")?.classList.add("hidden");
+  document.getElementById("adminDashboard")?.classList.add("hidden");
 }
 
 function checkSecretAdminMode() {
@@ -502,19 +490,16 @@ function checkSecretAdminMode() {
   const isAdminUrl = params.get("admin") === "true";
 
   if (!isAdminUrl) {
-    // Strictly show ONLY buyer storefront
     document.getElementById("buyerAppShell").classList.remove("hidden");
     document.getElementById("adminPortalShell").classList.add("hidden");
     return;
   }
 
-  // Strictly hide buyer storefront on ?admin=true
   document.getElementById("buyerAppShell").classList.add("hidden");
   document.getElementById("adminPortalShell").classList.remove("hidden");
   hideAllAdminCards();
 
   if (!adminAuth) {
-    // First time opening admin: show registration
     document.getElementById("regStoreName").value = storeMeta.storeName || "";
     document.getElementById("adminRegisterCard").classList.remove("hidden");
     return;
@@ -540,6 +525,10 @@ function showLockCard() {
 
 function showResetCard() {
   hideAllAdminCards();
+  const qLabel = document.getElementById("resetQuestionLabel");
+  if (qLabel && adminAuth && adminAuth.secQuestion) {
+    qLabel.textContent = "Security Question: " + adminAuth.secQuestion;
+  }
   document.getElementById("adminResetCard").classList.remove("hidden");
 }
 
@@ -554,9 +543,11 @@ async function handleAdminRegister() {
   const pass = document.getElementById("regPass").value;
   const pass2 = document.getElementById("regPassConfirm").value;
   const pin = document.getElementById("regPin").value.trim();
+  const secQ = document.getElementById("regSecQuestion").value;
+  const secA = document.getElementById("regSecAnswer").value.trim();
 
-  if (!sName || !user || !pass || !pin) {
-    alert("Please fill in all fields.");
+  if (!sName || !user || !pass || !pin || !secA) {
+    alert("Please fill in all required fields.");
     return;
   }
   if (pass.length < 4) {
@@ -572,13 +563,12 @@ async function handleAdminRegister() {
     return;
   }
 
-  const recoveryCode = generateRecoveryCode();
   adminAuth = {
     userHash: await sha256(user.toLowerCase()),
     passHash: await sha256(pass),
     pinHash: await sha256(pin),
-    recoveryHash: await sha256(recoveryCode.toUpperCase()),
-    recoveryPlain: recoveryCode,
+    secQuestion: secQ,
+    secAnswerHash: await sha256(secA.toLowerCase()),
     bioCredId: ""
   };
 
@@ -586,18 +576,6 @@ async function handleAdminRegister() {
   applyStoreBranding();
   await pushCloudData();
 
-  hideAllAdminCards();
-  document.getElementById("generatedRecoveryCode").textContent = recoveryCode;
-  document.getElementById("adminRecoveryShowCard").classList.remove("hidden");
-}
-
-function copyRecoveryCode() {
-  const code = document.getElementById("generatedRecoveryCode").textContent;
-  navigator.clipboard?.writeText(code);
-  alert("Recovery Code copied: " + code);
-}
-
-function finishSetupAndOpen() {
   sessionStorage.setItem("ws_admin_unlocked", "true");
   showUnlockedDashboard();
 }
@@ -687,22 +665,31 @@ async function handlePasswordLogin() {
   }
 }
 
-/* --- 3. EASY PASSWORD & PIN RESET --- */
+/* --- 3. PROFESSIONAL FORGOT PASSWORD & PIN RESET --- */
 async function handleAdminReset() {
-  const code = document.getElementById("resetCodeInput").value.trim().toUpperCase();
+  const ans = document.getElementById("resetSecAnswerInput").value.trim().toLowerCase();
   const newPass = document.getElementById("resetNewPass").value;
+  const newPass2 = document.getElementById("resetNewPassConfirm").value;
   const newPin = document.getElementById("resetNewPin").value.trim();
 
-  if (!code || !newPass || !newPin) {
-    alert("Fill in your Recovery Code, New Password, and New PIN.");
+  if (!ans || !newPass || !newPin) {
+    alert("Please fill in all fields.");
     return;
   }
-  if ((await sha256(code)) !== adminAuth.recoveryHash) {
-    alert("Invalid Recovery Code.");
+  if ((await sha256(ans)) !== adminAuth.secAnswerHash) {
+    alert("Incorrect security answer.");
     return;
   }
-  if (newPass.length < 4 || !/^\d{4,6}$/.test(newPin)) {
-    alert("Password must be 4+ chars and PIN must be 4–6 digits.");
+  if (newPass.length < 4) {
+    alert("New password must be at least 4 characters.");
+    return;
+  }
+  if (newPass !== newPass2) {
+    alert("New passwords do not match.");
+    return;
+  }
+  if (!/^\d{4,6}$/.test(newPin)) {
+    alert("New PIN must be 4 to 6 digits.");
     return;
   }
 
@@ -952,10 +939,6 @@ async function updateAdminCredentials() {
   alert("Admin credentials updated!");
 }
 
-function viewCurrentRecoveryCode() {
-  alert("Your Recovery Code is:\n\n" + (adminAuth.recoveryPlain || "Not available"));
-}
-
 /* ================= NAVIGATION & INIT ================= */
 function switchTab(tabName) {
   document.querySelectorAll(".tab-view").forEach((el) => el.classList.remove("active"));
@@ -965,6 +948,14 @@ function switchTab(tabName) {
   });
   if (tabName === "saved") renderSavedTab();
   if (tabName === "cart") updateCartUI();
+}
+
+function switchAdminTab(tabName) {
+  document.querySelectorAll(".admin-subview").forEach((el) => el.classList.add("hidden"));
+  document.getElementById(`atab-${tabName}`)?.classList.remove("hidden");
+  document.querySelectorAll(".admin-tab-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.atab === tabName);
+  });
 }
 
 async function initStore() {
@@ -982,10 +973,3 @@ async function initStore() {
 }
 
 initStore();
-function switchAdminTab(tabName) {
-  document.querySelectorAll(".admin-subview").forEach((el) => el.classList.add("hidden"));
-  document.getElementById(`atab-${tabName}`)?.classList.remove("hidden");
-  document.querySelectorAll(".admin-tab-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.atab === tabName);
-  });
-}
