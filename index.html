@@ -119,8 +119,9 @@
           <input type="text" id="custName" class="field-input" placeholder="Your Name *" />
           <select id="deliveryZone" class="field-input" onchange="updateCartUI()"></select>
           <input type="text" id="custLandmark" class="field-input" placeholder="Exact Location / Landmark *" />
-          <input type="text" id="custNote" class="field-input" placeholder="Note (Size / Color / Call Info)" />
-          <button class="primary-btn full-w" onclick="sendWhatsAppOrder()">💬 Send Receipt to WhatsApp</button>
+          <input type="text" id="custNote" class="field-input" placeholder="Extra Delivery Note (Optional)" />
+          <button type="button" class="outline-btn full-w" onclick="downloadReceiptImage()">🧾 Save Printed Receipt Image</button>
+          <button type="button" class="primary-btn full-w" onclick="sendWhatsAppOrder()">💬 Send Receipt to WhatsApp</button>
         </div>
       </div>
     </main>
@@ -159,6 +160,12 @@
           <span id="modalOldPrice" class="price-old"></span>
         </div>
         <p id="modalDesc" class="modal-desc"></p>
+
+        <div id="modalOptionsWrap" class="modal-options-wrap hidden">
+          <span class="field-label">Select Size / Color / Option:</span>
+          <div id="modalOptionPills" class="option-pills-grid"></div>
+        </div>
+
         <div class="modal-actions">
           <button id="modalSaveBtn" class="outline-btn">♡ Save</button>
           <button id="modalAddBtn" class="primary-btn">Add to Cart +</button>
@@ -212,7 +219,6 @@
       </div>
     </div>
   </section>
-
   <!-- ================= SECRET ADMIN PORTAL (?admin=true ONLY) ================= -->
   <section id="adminPortalShell" class="admin-shell hidden">
 
@@ -269,7 +275,7 @@
       </div>
     </div>
 
-    <!-- 2. SPACIOUS LOCK SCREEN (BIOMETRICS / PIN / PASSWORD) -->
+    <!-- 2. SPACIOUS LOCK SCREEN -->
     <div id="adminLoginCard" class="auth-screen hidden">
       <div class="auth-hero">
         <div class="shield-badge large">🔒</div>
@@ -310,8 +316,7 @@
         </div>
       </div>
     </div>
-
-    <!-- 3. PROFESSIONAL FORGOT PASSWORD RESET -->
+    <!-- 3. FORGOT PASSWORD RESET -->
     <div id="adminResetCard" class="auth-screen hidden">
       <div class="auth-hero">
         <div class="shield-badge large">🔑</div>
@@ -341,11 +346,11 @@
         </div>
 
         <button class="primary-btn full-w big-btn" onclick="handleAdminReset()">Reset & Unlock Dashboard</button>
-        <button class="link-btn" onclick="showLockCard()">← Back to Login</button>
+        <button class="link-btn" style="text-align:center;" onclick="showLockCard()">← Back to Login</button>
       </div>
     </div>
 
-    <!-- 4. UNLOCKED ADMIN DASHBOARD (4 CLEAN TABS) -->
+    <!-- 4. UNLOCKED ADMIN DASHBOARD -->
     <div id="adminDashboard" class="hidden">
       <header class="admin-top-bar">
         <div>
@@ -389,7 +394,6 @@
           <div id="adminOrdersList"></div>
         </section>
       </div>
-
       <!-- TAB 2: PRODUCTS -->
       <div id="atab-products" class="admin-subview hidden">
         <section class="admin-card">
@@ -413,7 +417,8 @@
               <option value="Tech">Tech</option>
               <option value="Combos">Combos</option>
             </select>
-            <input type="text" id="prodDesc" class="field-input big-input" placeholder="Details / Sizes Available" />
+            <input type="text" id="prodOptions" class="field-input big-input" placeholder="Sizes / Colors (e.g. S, M, L, XL or Black, White)" />
+            <input type="text" id="prodDesc" class="field-input big-input" placeholder="Details / Description" />
             <button class="primary-btn full-w big-btn" onclick="publishProduct()">Publish Product</button>
           </div>
         </section>

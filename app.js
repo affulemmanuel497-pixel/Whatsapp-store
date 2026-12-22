@@ -20,6 +20,7 @@ let bannerIndex = 0;
 let pendingImageBase64 = "";
 let aiInitialized = false;
 let activeModalProductId = null;
+let selectedModalOption = "";
 
 function saveLocalState() {
   localStorage.setItem("ws_cart", JSON.stringify(cart));
@@ -76,6 +77,46 @@ async function pushCloudData() {
     console.warn("Cloud sync skipped");
   }
 }
+async function pullCloudData() {
+  const { binId, apiKey } = STORE_CONFIG.cloudSync || {};
+  if (!binId || !apiKey) return;
+  const host = "api." + "jsonbin.io";
+  try {
+    const res = await fetch("https://" + host + "/v3/b/" + binId + "/latest", {
+      headers: { "X-Master-Key": apiKey }
+    });
+    if (!res.ok) return;
+    const data = (await res.json()).record;
+    if (data.products) products = data.products;
+    if (data.deliveryZones) deliveryZones = data.deliveryZones;
+    if (data.orders) orders = data.orders;
+    if (data.storeMeta) storeMeta = { ...storeMeta, ...data.storeMeta };
+    if (data.adminAuth) adminAuth = data.adminAuth;
+    saveLocalState();
+  } catch (e) {
+    console.warn("Offline mode active");
+  }
+}
+
+async function pushCloudData() {
+  saveLocalState();
+  const { binId, apiKey } = STORE_CONFIG.cloudSync || {};
+  if (!binId || !apiKey) return;
+  const host = "api." + "jsonbin.io";
+  try {
+    await fetch("https://" + host + "/v3/b/" + binId, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Master-Key": apiKey
+      },
+      body: JSON.stringify({ products, deliveryZones, orders, storeMeta, adminAuth })
+    });
+  } catch (e) {
+    console.warn("Cloud sync skipped");
+  }
+}
+
 /* ================= STORE BRANDING & BUYER UI ================= */
 function applyStoreBranding() {
   const name = storeMeta.storeName || STORE_CONFIG.storeName;
@@ -139,6 +180,7 @@ function buildProductCardHTML(p) {
   const isSaved = savedIds.includes(p.id);
   const c = STORE_CONFIG.currency;
   const mediaHTML = p.image ? `<img src="${p.image}" alt="${p.name}" />` : (p.emoji || "📦");
+  const hasOpts = (p.options || "").trim().length > 0;
   return `
     <div class="product-card">
       <div class="prod-media" onclick="openProductModal(${p.id})">
@@ -154,7 +196,7 @@ function buildProductCardHTML(p) {
           <span class="price-now">${c}${p.price}</span>
           ${p.oldPrice ? `<span class="price-old">${c}${p.oldPrice}</span>` : ""}
         </div>
-        <button class="add-btn" onclick="addToCart(${p.id})">Add to Cart +</button>
+        <button class="add-btn" onclick="addToCart(${p.id})">${hasOpts ? "Select Size / Color" : "Add to Cart +"}</button>
       </div>
     </div>
   `;
@@ -218,6 +260,22 @@ function openProductModal(id) {
   document.getElementById("modalOldPrice").textContent = p.oldPrice ? `${c}${p.oldPrice}` : "";
   document.getElementById("modalDesc").textContent = p.desc || "Available for fast delivery.";
 
+  const optWrap = document.getElementById("modalOptionsWrap");
+  const optGrid = document.getElementById("modalOptionPills");
+  const opts = (p.options || "").split(",").map((s) => s.trim()).filter(Boolean);
+
+  if (opts.length > 0) {
+    selectedModalOption = opts[0];
+    optWrap.classList.remove("hidden");
+    optGrid.innerHTML = opts.map((opt, i) => `
+      <button type="button" class="opt-pill ${i === 0 ? "selected" : ""}" onclick="selectModalOption(this, '${opt.replace(/'/g, "\\'")}')">${opt}</button>
+    `).join("");
+  } else {
+    selectedModalOption = "";
+    optWrap.classList.add("hidden");
+    optGrid.innerHTML = "";
+  }
+
   const saveBtn = document.getElementById("modalSaveBtn");
   saveBtn.textContent = isSaved ? "♥ Saved" : "♡ Save";
   saveBtn.onclick = () => {
@@ -226,11 +284,17 @@ function openProductModal(id) {
   };
 
   document.getElementById("modalAddBtn").onclick = () => {
-    addToCart(id);
+    addToCart(id, selectedModalOption);
     hideProductModal();
   };
 
   document.getElementById("productModal").classList.remove("hidden");
+}
+
+function selectModalOption(btn, opt) {
+  selectedModalOption = opt;
+  document.querySelectorAll(".opt-pill").forEach((el) => el.classList.remove("selected"));
+  btn.classList.add("selected");
 }
 
 function hideProductModal() {
@@ -257,23 +321,31 @@ function renderSavedTab() {
     : `<div class="empty-state" style="grid-column:1/-1;">Tap ♡ on any product to save it here.</div>`;
 }
 
-function addToCart(id) {
-  const found = cart.find((item) => item.id === id);
+function addToCart(id, chosenOpt = "") {
+  const p = products.find((item) => item.id === id);
+  if (!p) return;
+
+  const opts = (p.options || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (opts.length > 0 && !chosenOpt) {
+    openProductModal(id);
+    return;
+  }
+
+  const found = cart.find((item) => item.id === id && (item.option || "") === chosenOpt);
   if (found) {
     found.qty += 1;
   } else {
-    cart.push({ id, qty: 1 });
+    cart.push({ id, qty: 1, option: chosenOpt });
   }
   saveLocalState();
   updateCartUI();
 }
 
-function changeCartQty(id, delta) {
-  const found = cart.find((item) => item.id === id);
-  if (!found) return;
-  found.qty += delta;
-  if (found.qty <= 0) {
-    cart = cart.filter((item) => item.id !== id);
+function changeCartQty(idx, delta) {
+  if (!cart[idx]) return;
+  cart[idx].qty += delta;
+  if (cart[idx].qty <= 0) {
+    cart.splice(idx, 1);
   }
   saveLocalState();
   updateCartUI();
@@ -315,27 +387,29 @@ function updateCartUI() {
   let subtotal = 0;
   let receiptHTML = "";
 
-  listEl.innerHTML = cart.map((item) => {
+  listEl.innerHTML = cart.map((item, idx) => {
     const p = products.find((prod) => prod.id === item.id);
     if (!p) return "";
     const lineTotal = p.price * item.qty;
     subtotal += lineTotal;
+    const label = item.option ? `${p.name} [${item.option}]` : p.name;
+
     receiptHTML += `
       <div class="receipt-row">
-        <span>${p.name} x${item.qty}</span>
+        <span>${label} x${item.qty}</span>
         <span>${c}${lineTotal.toFixed(2)}</span>
       </div>
     `;
     return `
       <div class="cart-row">
         <div>
-          <strong style="font-size:13px;">${p.name}</strong>
+          <strong style="font-size:13px;">${label}</strong>
           <div style="font-size:12px; color:#4ADE80;">${c}${p.price} × ${item.qty} = ${c}${lineTotal}</div>
         </div>
         <div class="qty-controls">
-          <button class="qty-btn" onclick="changeCartQty(${p.id}, -1)">-</button>
+          <button class="qty-btn" onclick="changeCartQty(${idx}, -1)">-</button>
           <span>${item.qty}</span>
-          <button class="qty-btn" onclick="changeCartQty(${p.id}, 1)">+</button>
+          <button class="qty-btn" onclick="changeCartQty(${idx}, 1)">+</button>
         </div>
       </div>
     `;
@@ -351,6 +425,84 @@ function updateCartUI() {
   document.getElementById("receiptTotal").textContent = `${c}${totalDue.toFixed(2)}`;
 }
 
+function downloadReceiptImage() {
+  if (!cart.length) return;
+  const c = STORE_CONFIG.currency;
+  const name = document.getElementById("custName").value.trim() || "Customer";
+  const landmark = document.getElementById("custLandmark").value.trim() || "-";
+  const zoneIdx = parseInt(document.getElementById("deliveryZone").value || "0", 10);
+  const zone = deliveryZones[zoneIdx] || { name: "Standard", fee: 0 };
+
+  let subtotal = 0;
+  const rows = cart.map((item) => {
+    const p = products.find((prod) => prod.id === item.id);
+    if (!p) return null;
+    const lineTotal = p.price * item.qty;
+    subtotal += lineTotal;
+    const label = item.option ? `${p.name} [${item.option}]` : p.name;
+    return { left: `${label} x${item.qty}`, right: `${c}${lineTotal.toFixed(2)}` };
+  }).filter(Boolean);
+
+  const totalDue = subtotal + Number(zone.fee || 0);
+  const canvas = document.createElement("canvas");
+  canvas.width = 640;
+  canvas.height = 420 + rows.length * 42;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = "#0F172A";
+  ctx.textAlign = "center";
+  ctx.font = "bold 24px monospace";
+  ctx.fillText("ORDER RECEIPT", 320, 48);
+  ctx.font = "bold 20px monospace";
+  ctx.fillText(storeMeta.storeName || STORE_CONFIG.storeName, 320, 80);
+
+  ctx.textAlign = "left";
+  ctx.font = "16px monospace";
+  ctx.fillText("------------------------------------------------", 32, 112);
+  ctx.fillText(`Customer: ${name}`, 32, 138);
+  ctx.fillText(`Location: ${landmark} (${zone.name})`, 32, 164);
+  ctx.fillText("------------------------------------------------", 32, 190);
+
+  let y = 224;
+  rows.forEach((r) => {
+    ctx.textAlign = "left";
+    ctx.fillText(r.left.slice(0, 34), 32, y);
+    ctx.textAlign = "right";
+    ctx.fillText(r.right, 608, y);
+    y += 40;
+  });
+
+  ctx.textAlign = "left";
+  ctx.fillText("------------------------------------------------", 32, y);
+  y += 32;
+  ctx.fillText("Subtotal:", 32, y);
+  ctx.textAlign = "right";
+  ctx.fillText(`${c}${subtotal.toFixed(2)}`, 608, y);
+
+  y += 32;
+  ctx.textAlign = "left";
+  ctx.fillText("Delivery Fee:", 32, y);
+  ctx.textAlign = "right";
+  ctx.fillText(`${c}${Number(zone.fee).toFixed(2)}`, 608, y);
+
+  y += 32;
+  ctx.textAlign = "left";
+  ctx.fillText("================================================", 32, y);
+  y += 36;
+  ctx.font = "bold 22px monospace";
+  ctx.fillText("TOTAL DUE:", 32, y);
+  ctx.textAlign = "right";
+  ctx.fillText(`${c}${totalDue.toFixed(2)}`, 608, y);
+
+  const link = document.createElement("a");
+  link.download = `Receipt-${Date.now()}.png`;
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+}
+/* ================= WHATSAPP CHECKOUT & FULL-SCREEN AI ================= */
 async function sendWhatsAppOrder() {
   if (!cart.length) return;
   const name = document.getElementById("custName").value.trim();
@@ -372,7 +524,8 @@ async function sendWhatsAppOrder() {
     if (!p) return "";
     const lineTotal = p.price * item.qty;
     subtotal += lineTotal;
-    return `• ${p.name} (x${item.qty}) — ${c}${lineTotal}`;
+    const label = item.option ? `${p.name} [${item.option}]` : p.name;
+    return `• ${label} (x${item.qty}) — ${c}${lineTotal}`;
   }).filter(Boolean);
 
   const totalDue = subtotal + Number(zone.fee || 0);
@@ -407,7 +560,7 @@ async function sendWhatsAppOrder() {
     note ? `*Note:* ${note}` : ""
   ].filter(Boolean).join("\n");
 
-            const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
+  const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
   const waHost = "api." + "whatsapp.com";
   const waPath = "/send?phone=";
   window.location.href = "https://" + waHost + waPath + phone + "&text=" + encodeURIComponent(msg);
@@ -421,12 +574,6 @@ function openWhatsAppChat() {
   window.location.href = "https://" + waHost + waPath + phone + "&text=" + encodeURIComponent(text);
 }
 
-
-
-
-
-
-/* ================= FULL-SCREEN AI ASSISTANT ================= */
 function openAiFullscreen() {
   document.getElementById("aiFullscreenView").classList.remove("hidden");
   if (!aiInitialized) {
@@ -474,7 +621,7 @@ function generateStoreAiReply(q) {
     return `📍 **Store Location:** ${storeMeta.location}\n\n🔄 **Return Policy:** ${storeMeta.returnPolicy}`;
   }
   if (q.includes("order") || q.includes("buy") || q.includes("pay")) {
-    return `🛒 **How to Order:**\n1. Tap **Add to Cart +** on any item.\n2. Go to the **Cart** tab & select your delivery zone.\n3. Enter your name & landmark, then tap **Send Receipt to WhatsApp**!`;
+    return `🛒 **How to Order:**\n1. Select your item's size/color & tap **Add to Cart +**.\n2. Open the **Cart** tab & select your delivery zone.\n3. Enter your name & landmark, then tap **Send Receipt to WhatsApp**!`;
   }
   const matched = products.filter((p) => q.includes(p.name.toLowerCase()) || q.includes(p.category.toLowerCase()));
   if (matched.length > 0) {
@@ -545,7 +692,6 @@ function exitAdminToStore() {
   window.location.href = window.location.pathname;
 }
 
-/* --- 1. FIRST-TIME REGISTRATION --- */
 async function handleAdminRegister() {
   const sName = document.getElementById("regStoreName").value.trim();
   const user = document.getElementById("regUser").value.trim();
@@ -589,7 +735,6 @@ async function handleAdminRegister() {
   showUnlockedDashboard();
 }
 
-/* --- 2. UNLOCK VIA BIOMETRICS, PIN, OR PASSWORD --- */
 async function registerDeviceBiometrics() {
   if (!window.PublicKeyCredential) {
     alert("Fingerprint / Face ID is not supported on this browser. Use your 4-digit PIN instead.");
@@ -602,20 +747,12 @@ async function registerDeviceBiometrics() {
       publicKey: {
         challenge,
         rp: { name: storeMeta.storeName || "WhatsApp Store Admin" },
-        user: {
-          id: userId,
-          name: "store-owner",
-          displayName: "Store Owner"
-        },
+        user: { id: userId, name: "store-owner", displayName: "Store Owner" },
         pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-        authenticatorSelection: {
-          authenticatorAttachment: "platform",
-          userVerification: "required"
-        },
+        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
         timeout: 60000
       }
     });
-
     const rawId = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
     adminAuth.bioCredId = rawId;
     await pushCloudData();
@@ -674,7 +811,6 @@ async function handlePasswordLogin() {
   }
 }
 
-/* --- 3. PROFESSIONAL FORGOT PASSWORD & PIN RESET --- */
 async function handleAdminReset() {
   const ans = document.getElementById("resetSecAnswerInput").value.trim().toLowerCase();
   const newPass = document.getElementById("resetNewPass").value;
@@ -689,16 +825,8 @@ async function handleAdminReset() {
     alert("Incorrect security answer.");
     return;
   }
-  if (newPass.length < 4) {
-    alert("New password must be at least 4 characters.");
-    return;
-  }
-  if (newPass !== newPass2) {
-    alert("New passwords do not match.");
-    return;
-  }
-  if (!/^\d{4,6}$/.test(newPin)) {
-    alert("New PIN must be 4 to 6 digits.");
+  if (newPass.length < 4 || newPass !== newPass2 || !/^\d{4,6}$/.test(newPin)) {
+    alert("Check password match (4+ chars) and PIN (4–6 digits).");
     return;
   }
 
@@ -808,6 +936,7 @@ async function publishProduct() {
   const price = Number(document.getElementById("prodPrice").value);
   const oldPrice = Number(document.getElementById("prodOldPrice").value) || null;
   const category = document.getElementById("prodCategory").value;
+  const options = document.getElementById("prodOptions").value.trim();
   const desc = document.getElementById("prodDesc").value.trim();
 
   if (!name || !price) {
@@ -823,6 +952,7 @@ async function publishProduct() {
     price,
     oldPrice,
     category,
+    options,
     discount,
     rating: "5.0",
     emoji: "🛍️",
@@ -835,6 +965,7 @@ async function publishProduct() {
   document.getElementById("prodName").value = "";
   document.getElementById("prodPrice").value = "";
   document.getElementById("prodOldPrice").value = "";
+  document.getElementById("prodOptions").value = "";
   document.getElementById("prodDesc").value = "";
   pendingImageBase64 = "";
   document.getElementById("prodImagePreview").classList.add("hidden");
@@ -856,7 +987,7 @@ function renderAdminProducts() {
     <div class="admin-item-row">
       <div>
         <strong style="font-size:13px;">${p.name}</strong>
-        <div class="muted-count">${c}${p.price} • ${p.category}</div>
+        <div class="muted-count">${c}${p.price} • ${p.category}${p.options ? ` (${p.options})` : ""}</div>
       </div>
       <button class="link-btn danger" onclick="deleteAdminProduct(${p.id})">Delete</button>
     </div>

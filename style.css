@@ -1031,3 +1031,31 @@ body {
   font-size: 15px;
   border-radius: 13px;
 }
+/* OPTION PILLS IN PRODUCT MODAL */
+.modal-options-wrap {
+  margin-bottom: 14px;
+}
+
+.option-pills-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.opt-pill {
+  background: #0D131F;
+  border: 1px solid #334155;
+  color: #CBD5E1;
+  padding: 7px 13px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.opt-pill.selected {
+  background: #22C55E;
+  color: #052E16;
+  border-color: #22C55E;
+}
