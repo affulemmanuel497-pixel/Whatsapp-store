@@ -123,3 +123,7 @@ body { background: #070B12; color: #F3F4F6; display: flex; justify-content: cent
 .empty-state { text-align: center; padding: 36px 16px; color: #94A3B8; font-size: 13.5px; }
 .hidden { display: none !important; }
 .full-w { width: 100%; }
+.login-card { background: #131C2E; border: 1px solid #263349; border-radius: 18px; padding: 22px 16px; margin-top: 20px; }
+.shield-badge { width: 46px; height: 46px; border-radius: 50%; background: #064E3B; border: 1px solid #22C55E; display: grid; place-items: center; font-size: 22px; margin: 0 auto 10px; }
+.login-card h3 { text-align: center; font-size: 16px; font-weight: 800; letter-spacing: 0.4px; color: #FFFFFF; }
+.login-sub { text-align: center; font-size: 12px; color: #94A3B8; margin-bottom: 16px; }

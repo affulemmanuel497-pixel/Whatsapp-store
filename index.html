@@ -146,14 +146,33 @@
           </button>
         </div>
 
+        <!-- STORE ADMIN LOGIN CARD (Shown only when ?admin=true is opened) -->
+        <div id="adminLoginCard" class="login-card hidden">
+          <div class="shield-badge">🛡️</div>
+          <h3>STORE ADMIN LOGIN</h3>
+          <p class="login-sub">Authorised store management only</p>
+
+          <label class="field-label">Admin username</label>
+          <input type="text" id="loginUser" class="text-field" placeholder="Enter username" />
+
+          <label class="field-label">Admin password</label>
+          <input type="password" id="loginPass" class="text-field" placeholder="Enter password" onkeydown="if(event.key==='Enter') handleAdminLogin()" />
+
+          <button class="wa-order-btn" style="margin-top:6px;" onclick="handleAdminLogin()">Login to dashboard</button>
+        </div>
+
+        <!-- UNLOCKED ADMIN DASHBOARD -->
         <div id="adminDashboard" class="hidden" style="margin-top:20px;">
           <div class="section-head">
-            <h3>⚡ Store Admin Manager</h3>
-            <span id="syncStatus" class="verified-pill">Ready</span>
+            <h3>⚡ Store Admin Dashboard</h3>
+            <button class="link-btn danger" onclick="logoutAdmin()">Logout</button>
           </div>
 
           <div class="info-card" style="margin-bottom:14px;">
-            <h4 style="margin-bottom:10px;">+ Upload New Product</h4>
+            <div class="section-head">
+              <h4>+ Upload New Product</h4>
+              <span id="syncStatus" class="verified-pill">Ready</span>
+            </div>
             <label class="field-label">1. Select Photo from Gallery</label>
             <input type="file" id="prodImageInput" accept="image/*" class="text-field" onchange="previewUploadImage(event)" />
             <img id="uploadPreview" class="upload-preview hidden" alt="Preview" />
@@ -187,12 +206,22 @@
             <button class="promo-cta full-w" style="margin-top:8px;" onclick="saveDeliveryFees()">Save Delivery Fees</button>
           </div>
 
-          <div class="info-card">
+          <div class="info-card" style="margin-bottom:14px;">
             <div class="section-head">
               <h4>📦 Manage Products</h4>
-              <button class="link-btn" onclick="copySecretAdminLink()">Copy Admin Link</button>
+              <button class="link-btn" onclick="copySecretAdminLink()">Copy Login Link</button>
             </div>
             <div id="adminProductList"></div>
+          </div>
+
+          <!-- SELF-SERVICE CHANGE PASSWORD -->
+          <div class="info-card">
+            <h4 style="margin-bottom:8px;">🔐 Change Admin Login</h4>
+            <label class="field-label">New Username</label>
+            <input type="text" id="newAdminUser" class="text-field" placeholder="e.g. starkicks" />
+            <label class="field-label">New Password</label>
+            <input type="password" id="newAdminPass" class="text-field" placeholder="Enter new password" />
+            <button class="promo-cta full-w" onclick="updateAdminCredentials()">Update Login Credentials</button>
           </div>
         </div>
       </div>

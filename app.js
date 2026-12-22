@@ -2,10 +2,20 @@ let cart = JSON.parse(localStorage.getItem("ws_cart") || "[]");
 let savedIds = JSON.parse(localStorage.getItem("ws_saved") || "[]");
 let products = JSON.parse(localStorage.getItem("ws_products") || "null") || [...STORE_CONFIG.products];
 let deliveryZones = JSON.parse(localStorage.getItem("ws_zones") || "null") || [...STORE_CONFIG.deliveryZones];
+// Default hashed credentials: user "admin" / pass "1234"
+let adminAuth = JSON.parse(localStorage.getItem("ws_auth") || "null") || {
+  userHash: "8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918",
+  passHash: "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"
+};
 let activeCategory = "All";
 let bannerIndex = 0;
 let pendingImageBase64 = "";
 let aiInitialized = false;
+
+async function sha256(str) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 async function initStore() {
   document.getElementById("storeName").textContent = STORE_CONFIG.storeName;
@@ -30,11 +40,57 @@ async function initStore() {
 
 function checkSecretAdminMode() {
   if (new URLSearchParams(window.location.search).get("admin") === "true") {
-    document.getElementById("adminDashboard").classList.remove("hidden");
-    renderAdminDeliveryList();
-    renderAdminProductList();
     switchTab("account");
+    if (sessionStorage.getItem("ws_logged_in") === "true") {
+      showUnlockedDashboard();
+    } else {
+      document.getElementById("adminLoginCard").classList.remove("hidden");
+    }
   }
+}
+
+async function handleAdminLogin() {
+  const u = document.getElementById("loginUser").value.trim().toLowerCase();
+  const p = document.getElementById("loginPass").value;
+  if (!u || !p) { alert("Enter admin username and password."); return; }
+
+  const uHash = await sha256(u);
+  const pHash = await sha256(p);
+
+  if (uHash === adminAuth.userHash && pHash === adminAuth.passHash) {
+    sessionStorage.setItem("ws_logged_in", "true");
+    document.getElementById("adminLoginCard").classList.add("hidden");
+    showUnlockedDashboard();
+  } else {
+    alert("Invalid username or password.");
+  }
+}
+
+function showUnlockedDashboard() {
+  document.getElementById("adminDashboard").classList.remove("hidden");
+  renderAdminDeliveryList();
+  renderAdminProductList();
+}
+
+function logoutAdmin() {
+  sessionStorage.removeItem("ws_logged_in");
+  document.getElementById("adminDashboard").classList.add("hidden");
+  document.getElementById("loginUser").value = "";
+  document.getElementById("loginPass").value = "";
+  document.getElementById("adminLoginCard").classList.remove("hidden");
+}
+
+async function updateAdminCredentials() {
+  const newU = document.getElementById("newAdminUser").value.trim().toLowerCase();
+  const newP = document.getElementById("newAdminPass").value;
+  if (!newU || newP.length < 4) { alert("Enter a username and a password (at least 4 characters)."); return; }
+
+  adminAuth = { userHash: await sha256(newU), passHash: await sha256(newP) };
+  localStorage.setItem("ws_auth", JSON.stringify(adminAuth));
+  await pushCloudData();
+  document.getElementById("newAdminUser").value = "";
+  document.getElementById("newAdminPass").value = "";
+  alert("Admin login updated! Use your new credentials next time you log in.");
 }
 
 async function pullCloudData() {
@@ -46,6 +102,7 @@ async function pullCloudData() {
     if (data.record) {
       if (data.record.products && data.record.products.length) products = data.record.products;
       if (data.record.deliveryZones && data.record.deliveryZones.length) deliveryZones = data.record.deliveryZones;
+      if (data.record.adminAuth) adminAuth = data.record.adminAuth;
       document.getElementById("syncStatus").textContent = "Cloud Live";
     }
   } catch (e) {}
@@ -60,7 +117,7 @@ async function pushCloudData() {
     await fetch(`https://jsonbin.io{binId}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", "X-Master-Key": apiKey },
-      body: JSON.stringify({ products, deliveryZones })
+      body: JSON.stringify({ products, deliveryZones, adminAuth })
     });
     document.getElementById("syncStatus").textContent = "Synced ✓";
   } catch (e) {
@@ -292,7 +349,7 @@ async function saveDeliveryFees() {
 
 function copySecretAdminLink() {
   navigator.clipboard.writeText(`${window.location.origin + window.location.pathname}?admin=true`);
-  alert("Secret Admin Link copied!");
+  alert("Admin Login Link copied!");
 }
 
 function openFullAiPage() {
