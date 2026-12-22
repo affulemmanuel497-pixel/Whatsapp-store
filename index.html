@@ -7,7 +7,9 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app-shell">
+
+  <!-- ================= BUYER STOREFRONT SHELL ================= -->
+  <div id="buyerAppShell" class="app-shell">
     <header class="top-header">
       <div class="header-row">
         <div class="brand-box">
@@ -23,17 +25,18 @@
       </div>
       <div class="search-wrap">
         <span class="search-icon">🔍</span>
-        <input type="text" id="searchInput" placeholder="Search products..." oninput="handleSearch()" />
+        <input type="text" id="searchInput" placeholder="Search products, jerseys, gadgets..." oninput="handleSearch()" />
       </div>
     </header>
 
+    <!-- HOME TAB -->
     <main id="tab-home" class="tab-view active">
       <section class="banner-section">
         <div class="promo-card">
           <span id="promoTag" class="promo-tag">PROMO</span>
           <h2 id="promoTitle">Tech & Lifestyle Essentials</h2>
           <p id="promoSubtitle">Up to 20% off selected items.</p>
-          <button id="promoBtn" class="promo-cta" onclick="applyBannerFilter()">Shop Now</button>
+          <button id="promoBtn" class="promo-cta" onclick="handleBannerCta()">Shop Now</button>
         </div>
         <div id="bannerDots" class="banner-dots"></div>
       </section>
@@ -41,17 +44,16 @@
       <section class="section-block">
         <div class="section-head">
           <h3>Categories</h3>
-          <button class="link-btn" onclick="switchTab('shop')">See All</button>
+          <button class="link-btn" onclick="selectCategory('All')">See All</button>
         </div>
         <div id="categoryRow" class="category-row"></div>
       </section>
 
       <section class="section-block">
         <div class="section-head">
-          <h3 id="gridHeading">Best-Selling Products</h3>
-          <span id="resultCount" class="muted-count"></span>
+          <h3>Best-Selling Products</h3>
         </div>
-        <div id="homeProductGrid" class="product-grid"></div>
+        <div id="featuredGrid" class="product-grid"></div>
       </section>
 
       <section class="section-block">
@@ -63,239 +65,98 @@
       </section>
     </main>
 
+    <!-- SHOP TAB -->
     <main id="tab-shop" class="tab-view">
-      <div class="section-block">
-        <div class="section-head">
-          <h3>Full Catalog</h3>
-          <select id="sortSelect" class="sort-select" onchange="renderAllProducts()">
-            <option value="default">Sort: Featured</option>
-            <option value="low">Price: Low to High</option>
-            <option value="high">Price: High to Low</option>
-          </select>
-        </div>
-        <div id="shopCategoryPills" class="pill-row"></div>
-        <div id="shopProductGrid" class="product-grid"></div>
+      <div class="section-head">
+        <h3>Full Catalog</h3>
+        <select id="sortSelect" class="sort-select" onchange="renderShopGrid()">
+          <option value="featured">Sort: Featured</option>
+          <option value="low">Price: Low to High</option>
+          <option value="high">Price: High to Low</option>
+        </select>
       </div>
+      <div id="shopPillRow" class="pill-row"></div>
+      <div id="shopGrid" class="product-grid"></div>
     </main>
 
+    <!-- CART TAB -->
     <main id="tab-cart" class="tab-view">
-      <div class="section-block">
-        <div class="section-head">
-          <h3>My Cart</h3>
-          <button class="link-btn danger" onclick="clearCart()">Clear All</button>
+      <div class="section-head">
+        <h3>My Cart</h3>
+        <button class="link-btn danger" onclick="clearCart()">Clear All</button>
+      </div>
+
+      <div id="cartItemsList" class="cart-list"></div>
+
+      <div id="checkoutSection" class="checkout-box hidden">
+        <div class="receipt-card">
+          <div class="receipt-head">ORDER RECEIPT</div>
+          <div id="receiptStoreName" class="receipt-store">STOREFRONT</div>
+          <div class="receipt-divider">----------------------------------------</div>
+          <div class="receipt-cols">
+            <span>ITEM / QTY</span>
+            <span>AMOUNT</span>
+          </div>
+          <div class="receipt-divider">----------------------------------------</div>
+          <div id="receiptLines" class="receipt-lines"></div>
+          <div class="receipt-divider">----------------------------------------</div>
+          <div class="receipt-row">
+            <span>Subtotal</span>
+            <span id="receiptSubtotal">GH₵ 0.00</span>
+          </div>
+          <div class="receipt-row">
+            <span>Delivery Fee</span>
+            <span id="receiptDelivery">GH₵ 0.00</span>
+          </div>
+          <div class="receipt-divider">========================================</div>
+          <div class="receipt-row total">
+            <span>TOTAL DUE</span>
+            <span id="receiptTotal">GH₵ 0.00</span>
+          </div>
+          <div class="receipt-divider">========================================</div>
         </div>
-        <div id="cartItemsContainer"></div>
 
-        <div id="checkoutBox" class="receipt-card hidden">
-          <div class="receipt-header">
-            <span class="receipt-badge">ORDER RECEIPT</span>
-            <h4 id="receiptStoreName">STOREFRONT</h4>
-            <p id="receiptDate" class="receipt-meta"></p>
-          </div>
-          <div class="receipt-line-dash">----------------------------------------</div>
-          <div class="receipt-cols"><span>ITEM / QTY</span><span>AMOUNT</span></div>
-          <div class="receipt-line-dash">----------------------------------------</div>
-          <div id="receiptLineItems"></div>
-          <div class="receipt-line-dash">----------------------------------------</div>
-          <div class="sum-line"><span>Subtotal</span><span id="subTotalText">GH₵ 0.00</span></div>
-          <div class="sum-line"><span>Delivery Fee</span><span id="delFeeText">GH₵ 0.00</span></div>
-          <div class="receipt-line-dash">========================================</div>
-          <div class="sum-line grand"><span>TOTAL DUE</span><span id="grandTotalText">GH₵ 0.00</span></div>
-          <div class="receipt-line-dash">========================================</div>
-
-          <div class="customer-form">
-            <label class="field-label">Your Name *</label>
-            <input type="text" id="custName" class="text-field" placeholder="e.g. Kwesi Mensah" />
-            <label class="field-label">Delivery Zone *</label>
-            <select id="deliverySelect" class="text-field" onchange="updateCartTotals()"></select>
-            <label class="field-label">Exact Location / Landmark *</label>
-            <input type="text" id="custAddress" class="text-field" placeholder="e.g. East Legon, near Anc Mall" />
-            <label class="field-label">Note (Size / Color / Call Info)</label>
-            <input type="text" id="custNote" class="text-field" placeholder="e.g. Size L, Black color" />
-          </div>
-
-          <button class="wa-order-btn" onclick="sendWhatsAppOrder()">
-            <span>💬</span> Send Receipt to WhatsApp
-          </button>
+        <div class="form-stack">
+          <input type="text" id="custName" class="field-input" placeholder="Your Name *" />
+          <select id="deliveryZone" class="field-input" onchange="updateCartUI()"></select>
+          <input type="text" id="custLandmark" class="field-input" placeholder="Exact Location / Landmark *" />
+          <input type="text" id="custNote" class="field-input" placeholder="Note (Size / Color / Call Info)" />
+          <button class="primary-btn full-w" onclick="sendWhatsAppOrder()">💬 Send Receipt to WhatsApp</button>
         </div>
       </div>
     </main>
 
+    <!-- SAVED TAB -->
     <main id="tab-saved" class="tab-view">
-      <div class="section-block">
-        <div class="section-head">
-          <h3>Saved Items</h3>
-          <span id="savedCount" class="muted-count">0 items</span>
-        </div>
-        <div id="savedGrid" class="product-grid"></div>
+      <div class="section-head">
+        <h3>Saved Items</h3>
+        <span id="savedCount" class="muted-count">0 items</span>
       </div>
+      <div id="savedGrid" class="product-grid"></div>
     </main>
 
-    <main id="tab-account" class="tab-view">
-      <div class="section-block">
+    <!-- INFO TAB (CLEAN FOR BUYERS ONLY) -->
+    <main id="tab-info" class="tab-view">
+      <div class="info-card">
         <h3>Store Information</h3>
-        <div class="info-card">
-          <p><strong>📍 Location:</strong> <span id="infoLocation"></span></p>
-          <p><strong>🚚 Delivery:</strong> <span id="infoDelivery"></span></p>
-          <p><strong>🔄 Return Policy:</strong> <span id="infoReturn"></span></p>
-          <button class="wa-order-btn" style="margin-top:12px;" onclick="openDirectWhatsApp()">
-            <span>💬</span> Chat with Seller on WhatsApp
-          </button>
-          <button class="ai-open-btn" onclick="openFullAiPage()">
-            <span>🤖</span> Ask Store AI Assistant
-          </button>
-        </div>
+        <p><strong>📍 Location:</strong> <span id="infoLocation">-</span></p>
+        <p><strong>🚚 Delivery:</strong> <span id="infoDelivery">-</span></p>
+        <p><strong>🔄 Return Policy:</strong> <span id="infoReturn">-</span></p>
+      </div>
 
-        <!-- STORE ADMIN LOGIN CARD -->
-        <div id="adminLoginCard" class="login-card hidden">
-          <div class="shield-badge">🛡️</div>
-          <h3>STORE ADMIN LOGIN</h3>
-          <p class="login-sub">Authorised store management only</p>
-          <label class="field-label">Admin username</label>
-          <input type="text" id="loginUser" class="text-field" placeholder="Enter username" />
-          <label class="field-label">Admin password</label>
-          <input type="password" id="loginPass" class="text-field" placeholder="Enter password" onkeydown="if(event.key==='Enter') handleAdminLogin()" />
-          <button class="wa-order-btn" style="margin-top:6px;" onclick="handleAdminLogin()">Login to dashboard</button>
-        </div>
-
-        <!-- UNLOCKED ADMIN DASHBOARD -->
-        <div id="adminDashboard" class="hidden" style="margin-top:20px;">
-          <div class="section-head">
-            <h3>⚡ Store Admin Dashboard</h3>
-            <button class="link-btn danger" onclick="logoutAdmin()">Logout</button>
-          </div>
-
-          <!-- 1. SALES & OVERVIEW STATS -->
-          <div class="stats-grid">
-            <div class="stat-box">
-              <span class="stat-lbl">ORDERS</span>
-              <strong id="statOrders" class="stat-val">0</strong>
-            </div>
-            <div class="stat-box">
-              <span class="stat-lbl">REVENUE</span>
-              <strong id="statRevenue" class="stat-val">GH₵0</strong>
-            </div>
-            <div class="stat-box">
-              <span class="stat-lbl">PRODUCTS</span>
-              <strong id="statProducts" class="stat-val">0</strong>
-            </div>
-          </div>
-
-          <!-- 2. INCOMING ORDER MANAGEMENT -->
-          <div class="info-card" style="margin-bottom:14px;">
-            <div class="section-head">
-              <h4>🧾 Recent Orders</h4>
-              <span id="syncStatus" class="verified-pill">Ready</span>
-            </div>
-            <div id="adminOrdersList"></div>
-          </div>
-
-          <!-- 3. UPLOAD NEW PRODUCT -->
-          <div class="info-card" style="margin-bottom:14px;">
-            <h4 style="margin-bottom:10px;">+ Upload New Product</h4>
-            <label class="field-label">1. Select Photo from Gallery</label>
-            <input type="file" id="prodImageInput" accept="image/*" class="text-field" onchange="previewUploadImage(event)" />
-            <img id="uploadPreview" class="upload-preview hidden" alt="Preview" />
-            <label class="field-label">2. Product Name</label>
-            <input type="text" id="adminName" class="text-field" placeholder="e.g. Nike Air Force 1" />
-            <div style="display:flex; gap:8px;">
-              <div style="flex:1;">
-                <label class="field-label">Price (GH₵)</label>
-                <input type="number" id="adminPrice" class="text-field" placeholder="350" />
-              </div>
-              <div style="flex:1;">
-                <label class="field-label">Old Price (Optional)</label>
-                <input type="number" id="adminOldPrice" class="text-field" placeholder="400" />
-              </div>
-            </div>
-            <label class="field-label">Category</label>
-            <select id="adminCat" class="text-field">
-              <option value="Jerseys">Jerseys</option>
-              <option value="Sneakers">Sneakers</option>
-              <option value="Tech">Tech</option>
-              <option value="Combos">Combos</option>
-            </select>
-            <label class="field-label">Details / Sizes Available</label>
-            <input type="text" id="adminDesc" class="text-field" placeholder="e.g. Sizes 40-45 in stock" />
-            <button class="wa-order-btn" onclick="addRealProduct()">Publish Product Now</button>
-          </div>
-
-          <!-- 4. STORE SETTINGS -->
-          <div class="info-card" style="margin-bottom:14px;">
-            <h4 style="margin-bottom:8px;">⚙️ Store Settings</h4>
-            <label class="field-label">Store Name</label>
-            <input type="text" id="setStoreName" class="text-field" />
-            <label class="field-label">WhatsApp Number (e.g. 233240000000)</label>
-            <input type="tel" id="setWhatsapp" class="text-field" />
-            <label class="field-label">Store Location</label>
-            <input type="text" id="setLocation" class="text-field" />
-            <button class="promo-cta full-w" onclick="saveStoreSettings()">Save Store Settings</button>
-          </div>
-
-          <!-- 5. DELIVERY ZONE FEES -->
-          <div class="info-card" style="margin-bottom:14px;">
-            <h4 style="margin-bottom:8px;">🚚 Delivery Zone Fees (GH₵)</h4>
-            <div id="adminDeliveryList"></div>
-            <button class="promo-cta full-w" style="margin-top:8px;" onclick="saveDeliveryFees()">Save Delivery Fees</button>
-          </div>
-
-          <!-- 6. MANAGE PRODUCTS -->
-          <div class="info-card" style="margin-bottom:14px;">
-            <div class="section-head">
-              <h4>📦 Manage Products</h4>
-              <button class="link-btn" onclick="copySecretAdminLink()">Copy Login Link</button>
-            </div>
-            <div id="adminProductList"></div>
-          </div>
-
-          <!-- 7. CHANGE ADMIN LOGIN -->
-          <div class="info-card">
-            <h4 style="margin-bottom:8px;">🔐 Change Admin Login</h4>
-            <label class="field-label">New Username</label>
-            <input type="text" id="newAdminUser" class="text-field" placeholder="e.g. starkicks" />
-            <label class="field-label">New Password</label>
-            <input type="password" id="newAdminPass" class="text-field" placeholder="Enter new password" />
-            <button class="promo-cta full-w" onclick="updateAdminCredentials()">Update Login Credentials</button>
-          </div>
-        </div>
+      <div class="form-stack" style="margin-top: 14px;">
+        <button class="primary-btn full-w" onclick="openWhatsAppChat()">💬 Chat with Seller on WhatsApp</button>
+        <button class="outline-btn full-w" onclick="openAiFullscreen()">🤖 Ask Store AI Assistant</button>
       </div>
     </main>
 
-    <button class="floating-wa" onclick="openFullAiPage()" title="Ask Store AI">🤖</button>
-
-    <section id="aiFullPage" class="ai-full-page hidden">
-      <div class="ai-top-bar">
-        <button class="ai-back-btn" onclick="closeFullAiPage()">← Back</button>
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span class="ai-avatar">🤖</span>
-          <div>
-            <h4 style="font-size:14.5px; color:#FFF;">Store AI Assistant</h4>
-            <span style="font-size:11px; color:#4ADE80;">● Online • Instant Replies</span>
-          </div>
-        </div>
-        <div style="width:48px;"></div>
-      </div>
-      <div id="aiMessages" class="ai-messages-full"></div>
-      <div class="ai-bottom-dock">
-        <div class="ai-chips">
-          <button onclick="askQuickAi('What products do you have?')">📦 Products</button>
-          <button onclick="askQuickAi('How much is delivery?')">🚚 Delivery Fees</button>
-          <button onclick="askQuickAi('Where are you located?')">📍 Location</button>
-          <button onclick="askQuickAi('How do I order?')">🛒 How to Order</button>
-        </div>
-        <div class="ai-input-row">
-          <input type="text" id="aiUserInput" class="text-field" style="margin:0;" placeholder="Type your question here..." onkeydown="if(event.key==='Enter') sendAiMessage()" />
-          <button class="add-btn" style="padding:0 18px; height:42px; flex:none;" onclick="sendAiMessage()">Send</button>
-        </div>
-      </div>
-    </section>
-
-    <div id="productModal" class="modal-backdrop hidden" onclick="closeModal(event)">
+    <!-- PRODUCT DETAIL MODAL -->
+    <div id="productModal" class="modal-backdrop hidden" onclick="hideProductModal()">
       <div class="modal-sheet" onclick="event.stopPropagation()">
         <button class="modal-close" onclick="hideProductModal()">✕</button>
-        <div id="modalEmoji" class="modal-img-box">👕</div>
-        <span id="modalBadge" class="discount-badge" style="position:static; display:inline-block; margin-bottom:6px;"></span>
-        <h2 id="modalTitle" style="font-size:18px; margin-bottom:4px;">Product Name</h2>
+        <div id="modalMedia" class="modal-img-box">👕</div>
+        <span id="modalBadge" class="discount-badge">DEAL</span>
+        <h2 id="modalTitle" style="font-size:18px; margin:6px 0;">Product Name</h2>
         <div class="modal-price-row">
           <span id="modalPrice" class="price-now">GH₵ 0</span>
           <span id="modalOldPrice" class="price-old"></span>
@@ -308,16 +169,247 @@
       </div>
     </div>
 
+    <!-- BOTTOM NAVIGATION (BUYER ONLY) -->
     <nav class="bottom-nav">
-      <button class="nav-item active" data-tab="home" onclick="switchTab('home')"><span class="nav-ic">⌂</span><span>Home</span></button>
-      <button class="nav-item" data-tab="shop" onclick="switchTab('shop')"><span class="nav-ic">⊞</span><span>Shop</span></button>
-      <button class="nav-item" data-tab="cart" onclick="switchTab('cart')"><span class="nav-ic">🛍</span><span>Cart</span><span id="navCartDot" class="nav-dot hidden">0</span></button>
-      <button class="nav-item" data-tab="saved" onclick="switchTab('saved')"><span class="nav-ic">♡</span><span>Saved</span></button>
-      <button class="nav-item" data-tab="account" onclick="switchTab('account')"><span class="nav-ic">👤</span><span>Store</span></button>
+      <button class="nav-item active" data-tab="home" onclick="switchTab('home')">
+        <span class="nav-ic">⌂</span><span>Home</span>
+      </button>
+      <button class="nav-item" data-tab="shop" onclick="switchTab('shop')">
+        <span class="nav-ic">⊞</span><span>Shop</span>
+      </button>
+      <button class="nav-item" data-tab="cart" onclick="switchTab('cart')">
+        <span class="nav-ic">🛍</span><span>Cart <b id="navCartCount">0</b></span>
+      </button>
+      <button class="nav-item" data-tab="saved" onclick="switchTab('saved')">
+        <span class="nav-ic">♡</span><span>Saved</span>
+      </button>
+      <button class="nav-item" data-tab="info" onclick="switchTab('info')">
+        <span class="nav-ic">ⓘ</span><span>Info</span>
+      </button>
     </nav>
   </div>
+
+  <!-- ================= FULL-SCREEN AI ASSISTANT ================= -->
+  <section id="aiFullscreenView" class="fullscreen-overlay hidden">
+    <header class="fs-header">
+      <button class="back-pill" onclick="closeAiFullscreen()">← Back</button>
+      <div class="fs-title-wrap">
+        <h4>Store AI Assistant</h4>
+        <span class="online-dot">● Online • Instant Replies</span>
+      </div>
+      <div style="width: 54px;"></div>
+    </header>
+
+    <div id="aiMessages" class="ai-chat-body"></div>
+
+    <div class="ai-bottom-dock">
+      <div class="ai-chips">
+        <button onclick="sendAiQuick('Show all products & prices')">📦 Products</button>
+        <button onclick="sendAiQuick('What are your delivery fees?')">🚚 Delivery Fees</button>
+        <button onclick="sendAiQuick('Where is your location?')">📍 Location</button>
+        <button onclick="sendAiQuick('How do I place an order?')">🛒 How to Order</button>
+      </div>
+      <div class="ai-input-row">
+        <input type="text" id="aiInput" placeholder="Ask about items, sizes, delivery..." onkeydown="if(event.key==='Enter') handleAiSend()" />
+        <button class="primary-btn" onclick="handleAiSend()">Send</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SECRET ADMIN PORTAL (?admin=true ONLY) ================= -->
+  <section id="adminPortalShell" class="admin-shell hidden">
+
+    <!-- 1. FIRST-TIME OWNER REGISTRATION -->
+    <div id="adminRegisterCard" class="auth-card hidden">
+      <div class="shield-badge">🛡</div>
+      <h3>Create Store Owner Account</h3>
+      <p class="login-sub">Set up your private admin access for this store</p>
+      <div class="form-stack">
+        <input type="text" id="regStoreName" class="field-input" placeholder="Your Store Name *" />
+        <input type="text" id="regUser" class="field-input" placeholder="Create Admin Username *" />
+        <input type="password" id="regPass" class="field-input" placeholder="Create Password (min 4 chars) *" />
+        <input type="password" id="regPassConfirm" class="field-input" placeholder="Confirm Password *" />
+        <input type="password" id="regPin" class="field-input" maxlength="6" inputmode="numeric" placeholder="Create 4-Digit Quick PIN *" />
+        <button class="primary-btn full-w" onclick="handleAdminRegister()">Create Account & Continue</button>
+      </div>
+    </div>
+
+    <!-- 2. RECOVERY CODE BACKUP SCREEN -->
+    <div id="adminRecoveryShowCard" class="auth-card hidden">
+      <div class="shield-badge">🔑</div>
+      <h3>Save Your Recovery Code</h3>
+      <p class="login-sub">Use this code anytime to reset your password or PIN instantly.</p>
+      <div id="generatedRecoveryCode" class="recovery-code-box">XXXX-XXXX</div>
+      <div class="form-stack">
+        <button class="outline-btn full-w" onclick="copyRecoveryCode()">📋 Copy Recovery Code</button>
+        <button class="primary-btn full-w" onclick="finishSetupAndOpen()">I Saved It — Open Dashboard</button>
+      </div>
+    </div>
+
+    <!-- 3. ADMIN LOCK SCREEN (BIOMETRICS / PIN / PASSWORD) -->
+    <div id="adminLoginCard" class="auth-card hidden">
+      <div class="shield-badge">🔒</div>
+      <h3>Store Admin Unlock</h3>
+      <p class="login-sub">Verify identity to manage products & orders</p>
+
+      <div class="form-stack">
+        <button id="biometricUnlockBtn" class="bio-btn full-w hidden" onclick="unlockWithBiometrics()">
+          👆 Unlock with Fingerprint / Face ID
+        </button>
+
+        <div class="pin-row">
+          <input type="password" id="loginPinInput" class="field-input" maxlength="6" inputmode="numeric" placeholder="Enter 4-Digit PIN" onkeydown="if(event.key==='Enter') handlePinLogin()" />
+          <button class="primary-btn" onclick="handlePinLogin()">PIN</button>
+        </div>
+
+        <div class="divider-label">OR USE PASSWORD</div>
+
+        <input type="text" id="loginUser" class="field-input" placeholder="Admin Username" />
+        <input type="password" id="loginPass" class="field-input" placeholder="Admin Password" onkeydown="if(event.key==='Enter') handlePasswordLogin()" />
+        <button class="outline-btn full-w" onclick="handlePasswordLogin()">Unlock with Password</button>
+
+        <div class="auth-footer-links">
+          <button class="link-btn" onclick="showResetCard()">Forgot Password / PIN?</button>
+          <button class="link-btn" onclick="exitAdminToStore()">← Buyer Store</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. EASY PASSWORD & PIN RESET -->
+    <div id="adminResetCard" class="auth-card hidden">
+      <div class="shield-badge">♻️</div>
+      <h3>Reset Password & PIN</h3>
+      <p class="login-sub">Enter your Recovery Code to set new credentials</p>
+      <div class="form-stack">
+        <input type="text" id="resetCodeInput" class="field-input" placeholder="Enter Recovery Code (e.g. A1B2-C3D4)" />
+        <input type="password" id="resetNewPass" class="field-input" placeholder="New Password (min 4 chars)" />
+        <input type="password" id="resetNewPin" class="field-input" maxlength="6" inputmode="numeric" placeholder="New 4-Digit Quick PIN" />
+        <button class="primary-btn full-w" onclick="handleAdminReset()">Reset & Unlock Now</button>
+        <button class="link-btn" onclick="showLockCard()">← Back to Unlock</button>
+      </div>
+    </div>
+
+    <!-- 5. UNLOCKED ADMIN DASHBOARD -->
+    <div id="adminDashboard" class="hidden">
+      <header class="admin-top-bar">
+        <div>
+          <h2>⚡ Admin Dashboard</h2>
+          <span class="muted-count">Private Store Management</span>
+        </div>
+        <div class="admin-top-actions">
+          <button class="outline-btn small-btn" onclick="exitAdminToStore()">Store</button>
+          <button class="outline-btn small-btn danger-border" onclick="logoutAdmin()">Lock</button>
+        </div>
+      </header>
+
+      <!-- LIVE STATS -->
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-lbl">ORDERS</span>
+          <span id="statOrders" class="stat-val">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-lbl">REVENUE</span>
+          <span id="statRevenue" class="stat-val">GH₵0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-lbl">PRODUCTS</span>
+          <span id="statProducts" class="stat-val">0</span>
+        </div>
+      </div>
+
+      <!-- RECENT ORDERS -->
+      <section class="admin-card">
+        <div class="section-head">
+          <h4>🧾 Recent Orders</h4>
+          <button class="link-btn danger" onclick="clearAdminOrders()">Clear</button>
+        </div>
+        <div id="adminOrdersList"></div>
+      </section>
+
+      <!-- PUBLISH NEW PRODUCT -->
+      <section class="admin-card">
+        <div class="section-head">
+          <h4>+ Publish New Product</h4>
+        </div>
+        <div class="form-stack">
+          <label class="file-upload-box">
+            <input type="file" id="prodImageInput" accept="image/*" onchange="handleProductImageSelect(event)" hidden />
+            <img id="prodImagePreview" class="upload-preview hidden" alt="Preview" />
+            <span id="uploadPlaceholder">📷 Tap to Select Photo from Gallery</span>
+          </label>
+          <input type="text" id="prodName" class="field-input" placeholder="Product Name *" />
+          <div class="two-col">
+            <input type="number" id="prodPrice" class="field-input" placeholder="Price (GH₵) *" />
+            <input type="number" id="prodOldPrice" class="field-input" placeholder="Old Price (Optional)" />
+          </div>
+          <select id="prodCategory" class="field-input">
+            <option value="Jerseys">Jerseys</option>
+            <option value="Sneakers">Sneakers</option>
+            <option value="Tech">Tech</option>
+            <option value="Combos">Combos</option>
+          </select>
+          <input type="text" id="prodDesc" class="field-input" placeholder="Details / Sizes Available" />
+          <button class="primary-btn full-w" onclick="publishProduct()">Publish Product Now</button>
+        </div>
+      </section>
+
+      <!-- MANAGE PRODUCTS -->
+      <section class="admin-card">
+        <div class="section-head">
+          <h4>📦 Manage Products</h4>
+          <button class="link-btn" onclick="copyAdminLink()">Copy Admin Link</button>
+        </div>
+        <div id="adminProductsList"></div>
+      </section>
+
+      <!-- STORE SETTINGS -->
+      <section class="admin-card">
+        <div class="section-head">
+          <h4>⚙ Store Settings</h4>
+        </div>
+        <div class="form-stack">
+          <input type="text" id="setStoreName" class="field-input" placeholder="Store Name" />
+          <input type="text" id="setWhatsapp" class="field-input" placeholder="WhatsApp Number (e.g. 233240000000)" />
+          <input type="text" id="setLocation" class="field-input" placeholder="Store Location" />
+          <input type="text" id="setDeliveryInfo" class="field-input" placeholder="Delivery Info" />
+          <input type="text" id="setReturnPolicy" class="field-input" placeholder="Return Policy" />
+          <button class="primary-btn full-w" onclick="saveStoreSettings()">Save Store Settings</button>
+        </div>
+      </section>
+
+      <!-- DELIVERY ZONE FEES -->
+      <section class="admin-card">
+        <div class="section-head">
+          <h4>🚚 Delivery Zone Fees (GH₵)</h4>
+          <button class="link-btn" onclick="addDeliveryZonePrompt()">+ Add Zone</button>
+        </div>
+        <div id="adminDeliveryList" class="form-stack"></div>
+      </section>
+
+      <!-- SECURITY, BIOMETRICS & PASSWORD CHANGE -->
+      <section class="admin-card">
+        <div class="section-head">
+          <h4>🔐 Security, Biometrics & Password</h4>
+        </div>
+        <div class="form-stack">
+          <button id="setupBioBtn" class="bio-btn full-w" onclick="registerDeviceBiometrics()">
+            👆 Enable Fingerprint / Face ID Unlock
+          </button>
+          <p id="bioStatusText" class="muted-count">Use your phone's lock screen sensor for 1-tap login.</p>
+
+          <input type="text" id="newAdminUser" class="field-input" placeholder="New Username (leave blank to keep)" />
+          <input type="password" id="newAdminPass" class="field-input" placeholder="New Password (leave blank to keep)" />
+          <input type="password" id="newAdminPin" class="field-input" maxlength="6" inputmode="numeric" placeholder="New 4-Digit PIN (leave blank to keep)" />
+          <button class="primary-btn full-w" onclick="updateAdminCredentials()">Update Login Credentials</button>
+          <button class="outline-btn full-w" onclick="viewCurrentRecoveryCode()">🔑 View My Recovery Code</button>
+        </div>
+      </section>
+    </div>
+  </section>
 
   <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
+
