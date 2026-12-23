@@ -1,516 +1,458 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>WhatsApp Storefront</title>
   <link rel="stylesheet" href="style.css" />
+  <script src="config.js"></script>
 </head>
 <body>
 
-  <!-- ================= BUYER STOREFRONT ================= -->
-  <div id="buyerAppShell" class="app-shell">
-    <header class="top-header">
-      <div class="header-row">
-        <div class="brand-box">
-          <div id="brandLogo" class="brand-logo">S</div>
-          <div>
-            <h1 id="storeName">STOREFRONT</h1>
-            <p id="welcomeText" class="welcome-sub">Tap items to build your order</p>
-          </div>
+  <!-- ==================== CUSTOMER APP ==================== -->
+  <div id="customerApp" class="app-shell">
+    <header class="topbar">
+      <div class="brand-wrap">
+        <div id="storeLogo" class="brand-logo">S</div>
+        <div>
+          <h1 id="storeTitle" class="brand-name">STOREFRONT</h1>
+          <p id="storeSubtitle" class="brand-sub">Tap items to build your order</p>
         </div>
-        <button class="header-cart-btn" onclick="switchTab('cart')" aria-label="Cart">
-          🛒 <span id="headerBadge" class="badge">0</span>
-        </button>
       </div>
-      <div class="search-wrap">
-        <span class="search-icon">🔍</span>
-        <input type="text" id="searchInput" placeholder="Search products, jerseys, gadgets..." oninput="handleSearch()" />
+      <div class="topbar-actions">
+        <button class="icon-btn theme-toggle" onclick="toggleTheme()" aria-label="Toggle Theme">🌓</button>
+        <button class="icon-btn cart-trigger" onclick="openFullScreen('cartScreen')">
+          🛒 <span id="headerCartBadge" class="badge">0</span>
+        </button>
       </div>
     </header>
 
-    <!-- HOME TAB -->
-    <main id="tab-home" class="tab-view active">
-      <section class="banner-section">
-        <div class="promo-card">
-          <span id="promoTag" class="promo-tag">PROMO</span>
-          <h2 id="promoTitle">Tech & Lifestyle Essentials</h2>
-          <p id="promoSubtitle">Up to 20% off selected items.</p>
-          <button id="promoBtn" class="promo-cta" onclick="handleBannerCta()">Shop Now</button>
-        </div>
-        <div id="bannerDots" class="banner-dots"></div>
+    <div class="search-bar-wrap">
+      <input type="search" id="searchInput" placeholder="Search products, jerseys, tech..." oninput="renderCatalog()" />
+    </div>
+
+    <!-- Home Tab View -->
+    <main id="tabHome" class="cust-tab active">
+      <section id="promoBanner" class="promo-card">
+        <span id="bannerTag" class="pill-tag">PROMO</span>
+        <h2 id="bannerTitle">Tech & Lifestyle Essentials</h2>
+        <p id="bannerSub">Up to 20% off selected items.</p>
+        <button id="bannerCta" class="btn-primary btn-sm" onclick="filterByBanner()">Shop Now</button>
       </section>
 
       <section class="section-block">
-        <div class="section-head">
-          <h3>Categories</h3>
-          <button class="link-btn" onclick="selectCategory('All')">See All</button>
-        </div>
-        <div id="categoryRow" class="category-row"></div>
+        <div class="section-head"><h3>Categories</h3></div>
+        <div id="categoryPills" class="cat-scroll"></div>
       </section>
 
       <section class="section-block">
-        <div class="section-head">
-          <h3>Best-Selling Products</h3>
-        </div>
+        <div class="section-head"><h3>Featured & Best Sellers</h3></div>
         <div id="featuredGrid" class="product-grid"></div>
       </section>
 
       <section class="section-block">
         <div class="section-head">
-          <h3>Customer Reviews</h3>
-          <span class="verified-pill">★ 4.9 Verified</span>
+          <h3>Full Catalog</h3>
+          <select id="sortSelect" class="sort-select" onchange="renderCatalog()">
+            <option value="featured">Featured</option>
+            <option value="low">Price: Low to High</option>
+            <option value="high">Price: High to Low</option>
+          </select>
         </div>
-        <div id="reviewsList" class="reviews-list"></div>
+        <div id="catalogGrid" class="product-grid"></div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-head"><h3>Customer Reviews</h3><span class="rating-pill">★ 4.9 Verified</span></div>
+        <div id="storeReviewsList" class="reviews-stack"></div>
       </section>
     </main>
 
-    <!-- SHOP TAB -->
-    <main id="tab-shop" class="tab-view">
-      <div class="section-head">
-        <h3>Full Catalog</h3>
-        <select id="sortSelect" class="sort-select" onchange="renderShopGrid()">
-          <option value="featured">Sort: Featured</option>
-          <option value="low">Price: Low to High</option>
-          <option value="high">Price: High to Low</option>
-        </select>
-      </div>
-      <div id="shopPillRow" class="pill-row"></div>
-      <div id="shopGrid" class="product-grid"></div>
-    </main>
-
-    <!-- CART TAB -->
-    <main id="tab-cart" class="tab-view">
-      <div class="section-head">
-        <h3>My Cart</h3>
-        <button class="link-btn danger" onclick="clearCart()">Clear All</button>
-      </div>
-      <div id="cartItemsList" class="cart-list"></div>
-
-      <div id="checkoutSection" class="checkout-box hidden">
-        <div class="receipt-card">
-          <div class="receipt-head">ORDER RECEIPT</div>
-          <div id="receiptStoreName" class="receipt-store">STOREFRONT</div>
-          <div class="receipt-divider">----------------------------------------</div>
-          <div class="receipt-cols">
-            <span>ITEM / QTY</span>
-            <span>AMOUNT</span>
-          </div>
-          <div class="receipt-divider">----------------------------------------</div>
-          <div id="receiptLines" class="receipt-lines"></div>
-          <div class="receipt-divider">----------------------------------------</div>
-          <div class="receipt-row">
-            <span>Subtotal</span>
-            <span id="receiptSubtotal">GH₵ 0.00</span>
-          </div>
-          <div class="receipt-row">
-            <span>Delivery Fee</span>
-            <span id="receiptDelivery">GH₵ 0.00</span>
-          </div>
-          <div class="receipt-divider">========================================</div>
-          <div class="receipt-row total">
-            <span>TOTAL DUE</span>
-            <span id="receiptTotal">GH₵ 0.00</span>
-          </div>
-          <div class="receipt-divider">========================================</div>
-        </div>
-
-        <div class="form-stack">
-          <input type="text" id="custName" class="field-input" placeholder="Your Name *" />
-          <select id="deliveryZone" class="field-input" onchange="updateCartUI()"></select>
-          <input type="text" id="custLandmark" class="field-input" placeholder="Exact Location / Landmark *" />
-          <input type="text" id="custNote" class="field-input" placeholder="Extra Delivery Note (Optional)" />
-          <button type="button" class="outline-btn full-w" onclick="downloadReceiptImage()">🧾 Save Printed Receipt Image</button>
-          <button type="button" class="primary-btn full-w" onclick="sendWhatsAppOrder()">💬 Send Receipt to WhatsApp</button>
-        </div>
-      </div>
-    </main>
-    <!-- SAVED TAB -->
-    <main id="tab-saved" class="tab-view">
-      <div class="section-head">
-        <h3>Saved Items</h3>
-        <span id="savedCount" class="muted-count">0 items</span>
-      </div>
+    <!-- Saved Tab View -->
+    <main id="tabSaved" class="cust-tab">
+      <div class="section-head"><h3>Saved Items</h3><span id="savedCountLabel">0 items</span></div>
       <div id="savedGrid" class="product-grid"></div>
     </main>
 
-    <!-- INFO TAB (BUYER ONLY) -->
-    <main id="tab-info" class="tab-view">
+    <!-- Info & Support Tab View -->
+    <main id="tabInfo" class="cust-tab">
       <div class="info-card">
         <h3>Store Information</h3>
         <p><strong>📍 Location:</strong> <span id="infoLocation">-</span></p>
         <p><strong>🚚 Delivery:</strong> <span id="infoDelivery">-</span></p>
         <p><strong>🔄 Return Policy:</strong> <span id="infoReturn">-</span></p>
       </div>
-      <div class="form-stack" style="margin-top: 14px;">
-        <button class="primary-btn full-w" onclick="openWhatsAppChat()">💬 Chat with Seller on WhatsApp</button>
-        <button class="outline-btn full-w" onclick="openAiFullscreen()">🤖 Ask Store AI Assistant</button>
+      <div class="support-split">
+        <button class="btn-whatsapp" onclick="openWhatsAppSupport()">💬 Chat on WhatsApp</button>
+        <button class="btn-ai" onclick="openFullScreen('aiScreen')">🤖 Store AI Assistant</button>
       </div>
     </main>
 
-        <!-- FULL-SCREEN PRODUCT & REVIEWS VIEW -->
-    <section id="productModal" class="fullscreen-overlay hidden">
-      <header class="fs-header">
-        <button class="back-pill" onclick="hideProductModal()">← Back</button>
-        <div class="fs-title-wrap">
-          <h4>Product Details</h4>
-        </div>
-        <button id="modalSaveBtn" class="back-pill">♡ Save</button>
-      </header>
-
-      <div class="pdp-scroll-body">
-        <div id="modalMedia" class="pdp-hero-media">👕</div>
-        <div class="pdp-info-box">
-          <span id="modalBadge" class="discount-badge static-badge">DEAL</span>
-          <h2 id="modalTitle" class="pdp-title">Product Name</h2>
-          <div class="price-row" style="margin: 8px 0 12px;">
-            <span id="modalPrice" class="price-now" style="font-size: 20px;">GH₵ 0</span>
-            <span id="modalOldPrice" class="price-old" style="font-size: 14px;"></span>
-          </div>
-          <p id="modalDesc" class="modal-desc"></p>
-
-          <div id="modalOptionsWrap" class="modal-options-wrap hidden">
-            <span class="field-label">Select Size / Color / Option:</span>
-            <div id="modalOptionPills" class="option-pills-grid"></div>
-          </div>
-
-          <button id="modalAddBtn" class="primary-btn full-w big-btn" style="margin-top: 8px;">Add to Cart +</button>
-        </div>
-
-        <!-- PER-ITEM CUSTOMER REVIEWS -->
-        <div class="pdp-reviews-box">
-          <div class="section-head">
-            <h4>★ Customer Reviews</h4>
-            <span id="pdpReviewCount" class="muted-count">0 reviews</span>
-          </div>
-          <div id="pdpReviewsList" class="reviews-list" style="margin-bottom: 14px;"></div>
-
-          <div class="review-form-card">
-            <strong style="font-size: 13px;">Write a Review for this Item</strong>
-            <div class="form-stack" style="margin-top: 8px;">
-              <input type="text" id="revAuthorInput" class="field-input" placeholder="Your Name *" />
-              <select id="revRatingInput" class="field-input">
-                <option value="5">★★★★★ (5/5 - Excellent)</option>
-                <option value="4">★★★★☆ (4/5 - Very Good)</option>
-                <option value="3">★★★☆☆ (3/5 - Good)</option>
-                <option value="2">★★☆☆☆ (2/5 - Fair)</option>
-                <option value="1">★☆☆☆☆ (1/5 - Poor)</option>
-              </select>
-              <input type="text" id="revTextInput" class="field-input" placeholder="Share your feedback on quality or fit *" />
-              <button type="button" class="outline-btn full-w" onclick="submitProductReview()">Post Review</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-
-    <!-- BOTTOM NAVIGATION (BUYER ONLY) -->
+    <!-- Bottom Navigation -->
     <nav class="bottom-nav">
-      <button class="nav-item active" data-tab="home" onclick="switchTab('home')">
-        <span class="nav-ic">⌂</span><span>Home</span>
-      </button>
-      <button class="nav-item" data-tab="shop" onclick="switchTab('shop')">
-        <span class="nav-ic">⊞</span><span>Shop</span>
-      </button>
-      <button class="nav-item" data-tab="cart" onclick="switchTab('cart')">
-        <span class="nav-ic">🛍</span><span>Cart <b id="navCartCount">0</b></span>
-      </button>
-      <button class="nav-item" data-tab="saved" onclick="switchTab('saved')">
-        <span class="nav-ic">♡</span><span>Saved</span>
-      </button>
-      <button class="nav-item" data-tab="info" onclick="switchTab('info')">
-        <span class="nav-ic">ⓘ</span><span>Info</span>
-      </button>
+      <button class="nav-item active" data-target="tabHome" onclick="switchCustTab('tabHome', this)">⌂<span>Home</span></button>
+      <button class="nav-item" onclick="openFullScreen('cartScreen')">🛍<span>Cart (<b id="navCartCount">0</b>)</span></button>
+      <button class="nav-item" data-target="tabSaved" onclick="switchCustTab('tabSaved', this)">♡<span>Saved</span></button>
+      <button class="nav-item" data-target="tabInfo" onclick="switchCustTab('tabInfo', this)">ⓘ<span>Support</span></button>
     </nav>
   </div>
-
-  <!-- ================= FULL-SCREEN AI ASSISTANT ================= -->
-  <section id="aiFullscreenView" class="fullscreen-overlay hidden">
-    <header class="fs-header">
-      <button class="back-pill" onclick="closeAiFullscreen()">← Back</button>
-      <div class="fs-title-wrap">
-        <h4>Store AI Assistant</h4>
-        <span class="online-dot">● Online • Instant Replies</span>
-      </div>
-      <div style="width: 54px;"></div>
-    </header>
-
-    <div id="aiMessages" class="ai-chat-body"></div>
-
-    <div class="ai-bottom-dock">
-      <div class="ai-chips">
-        <button onclick="sendAiQuick('Show all products & prices')">📦 Products</button>
-        <button onclick="sendAiQuick('What are your delivery fees?')">🚚 Delivery Fees</button>
-        <button onclick="sendAiQuick('Where is your location?')">📍 Location</button>
-        <button onclick="sendAiQuick('How do I place an order?')">🛒 How to Order</button>
-      </div>
-      <div class="ai-input-row">
-        <input type="text" id="aiInput" placeholder="Ask about items, sizes, delivery..." onkeydown="if(event.key==='Enter') handleAiSend()" />
-        <button class="primary-btn" onclick="handleAiSend()">Send</button>
-      </div>
+  <!-- ==================== FULL-SCREEN CUSTOMER PAGES ==================== -->
+  <!-- 1. Full-Screen Product Details -->
+  <section id="productScreen" class="fullscreen-page">
+    <div class="fs-header">
+      <button class="back-btn" onclick="closeFullScreen('productScreen')">← Back</button>
+      <h4>Product Details</h4>
+      <button id="detailSaveBtn" class="icon-btn" onclick="toggleDetailSave()">♡</button>
     </div>
-  </section>
-  <!-- ================= SECRET ADMIN PORTAL (?admin=true ONLY) ================= -->
-  <section id="adminPortalShell" class="admin-shell hidden">
-
-    <!-- 1. SPACIOUS OWNER REGISTRATION -->
-    <div id="adminRegisterCard" class="auth-screen hidden">
-      <div class="auth-hero">
-        <div class="shield-badge large">🛡</div>
-        <h2>Create Owner Account</h2>
-        <p class="login-sub">Set up your private store admin access in 30 seconds</p>
+    <div class="fs-body">
+      <div class="detail-media">
+        <img id="detailImg" src="" alt="Product" />
+        <span id="detailDiscountBadge" class="discount-tag"></span>
       </div>
+      <div class="detail-info">
+        <span id="detailStockBadge" class="stock-pill">In Stock</span>
+        <h2 id="detailName">Product Name</h2>
+        <div class="price-row">
+          <span id="detailPrice" class="price-now">GH₵ 0</span>
+          <span id="detailOldPrice" class="price-old"></span>
+        </div>
+        <p id="detailDesc" class="detail-desc"></p>
 
-      <div class="form-stack large-gap">
-        <div class="input-group">
-          <label class="field-label">Store Name</label>
-          <input type="text" id="regStoreName" class="field-input big-input" placeholder="e.g. Star Kicks & Tech" />
+        <div id="detailOptionWrap" class="form-group">
+          <label>Select Option / Size / Color</label>
+          <div id="detailOptions" class="option-chips"></div>
         </div>
 
-        <div class="input-group">
-          <label class="field-label">Admin Username</label>
-          <input type="text" id="regUser" class="field-input big-input" placeholder="Choose a username" />
-        </div>
-
-        <div class="input-group">
-          <label class="field-label">Password</label>
-          <input type="password" id="regPass" class="field-input big-input" placeholder="Minimum 4 characters" />
-        </div>
-
-        <div class="input-group">
-          <label class="field-label">Confirm Password</label>
-          <input type="password" id="regPassConfirm" class="field-input big-input" placeholder="Re-enter your password" />
-        </div>
-
-        <div class="input-group">
-          <label class="field-label">4-Digit Quick PIN</label>
-          <input type="password" id="regPin" class="field-input big-input" maxlength="6" inputmode="numeric" placeholder="e.g. 1234" />
-        </div>
-
-        <div class="input-group">
-          <label class="field-label">Security Question (For Password Recovery)</label>
-          <select id="regSecQuestion" class="field-input big-input">
-            <option value="What city were you born in?">What city were you born in?</option>
-            <option value="What is your favorite football team?">What is your favorite football team?</option>
-            <option value="What was your first phone model?">What was your first phone model?</option>
-            <option value="What is your mother's first name?">What is your mother's first name?</option>
-          </select>
-        </div>
-
-        <div class="input-group">
-          <label class="field-label">Security Answer</label>
-          <input type="text" id="regSecAnswer" class="field-input big-input" placeholder="Your secret answer" />
-        </div>
-
-        <button class="primary-btn full-w big-btn" onclick="handleAdminRegister()">Create Account & Open Dashboard</button>
-      </div>
-    </div>
-
-    <!-- 2. SPACIOUS LOCK SCREEN -->
-    <div id="adminLoginCard" class="auth-screen hidden">
-      <div class="auth-hero">
-        <div class="shield-badge large">🔒</div>
-        <h2>Admin Unlock</h2>
-        <p class="login-sub">Verify your identity to manage your store</p>
-      </div>
-
-      <div class="form-stack large-gap">
-        <button id="biometricUnlockBtn" class="bio-btn full-w big-btn hidden" onclick="unlockWithBiometrics()">
-          👆 Unlock with Fingerprint / Face ID
-        </button>
-
-        <div class="input-group">
-          <label class="field-label">Quick PIN</label>
-          <div class="pin-row">
-            <input type="password" id="loginPinInput" class="field-input big-input" maxlength="6" inputmode="numeric" placeholder="Enter PIN" onkeydown="if(event.key==='Enter') handlePinLogin()" />
-            <button class="primary-btn big-btn" onclick="handlePinLogin()">Unlock</button>
+        <div class="qty-row">
+          <span>Quantity</span>
+          <div class="qty-box">
+            <button onclick="changeDetailQty(-1)">−</button>
+            <span id="detailQty">1</span>
+            <button onclick="changeDetailQty(1)">+</button>
           </div>
         </div>
 
-        <div class="divider-label">OR LOGIN WITH PASSWORD</div>
-
-        <div class="input-group">
-          <label class="field-label">Username</label>
-          <input type="text" id="loginUser" class="field-input big-input" placeholder="Enter username" />
+        <div class="detail-actions">
+          <button class="btn-secondary" onclick="addDetailToCart(false)">Add to Cart</button>
+          <button class="btn-primary" onclick="addDetailToCart(true)">Buy Now</button>
         </div>
 
-        <div class="input-group">
-          <label class="field-label">Password</label>
-          <input type="password" id="loginPass" class="field-input big-input" placeholder="Enter password" onkeydown="if(event.key==='Enter') handlePasswordLogin()" />
-        </div>
-
-        <button class="outline-btn full-w big-btn" onclick="handlePasswordLogin()">Login with Password</button>
-
-        <div class="auth-footer-links">
-          <button class="link-btn" onclick="showResetCard()">Forgot Password?</button>
-          <button class="link-btn" onclick="exitAdminToStore()">← Buyer Store</button>
+        <div class="detail-reviews">
+          <h4>★ Customer Reviews (<span id="detailReviewCount">0</span>)</h4>
+          <div id="detailReviewsList" class="reviews-stack"></div>
+          <form class="review-form" onsubmit="submitProductReview(event)">
+            <input type="text" id="revName" placeholder="Your Name" required />
+            <select id="revStars">
+              <option value="5">★★★★★ (5/5)</option>
+              <option value="4">★★★★☆ (4/5)</option>
+              <option value="3">★★★☆☆ (3/5)</option>
+            </select>
+            <textarea id="revText" rows="2" placeholder="Write a review..." required></textarea>
+            <button type="submit" class="btn-primary btn-sm">Post Review</button>
+          </form>
         </div>
       </div>
     </div>
-    <!-- 3. FORGOT PASSWORD RESET -->
-    <div id="adminResetCard" class="auth-screen hidden">
-      <div class="auth-hero">
-        <div class="shield-badge large">🔑</div>
-        <h2>Reset Password & PIN</h2>
-        <p id="resetQuestionLabel" class="login-sub">Answer your security question below</p>
+  </section>
+
+  <!-- 2. Full-Screen Cart, Checkout & Printable Paper Receipt -->
+  <section id="cartScreen" class="fullscreen-page">
+    <div class="fs-header">
+      <button class="back-btn" onclick="closeFullScreen('cartScreen')">← Back</button>
+      <h4>Cart & Checkout</h4>
+      <button class="text-danger-btn" onclick="clearCart()">Clear</button>
+    </div>
+    <div class="fs-body">
+      <div id="cartItemsList" class="cart-stack"></div>
+
+      <div id="checkoutFormWrap" class="checkout-box">
+        <h4>Delivery & Customer Details</h4>
+        <div class="toggle-group">
+          <button type="button" id="modeDelivery" class="toggle-opt active" onclick="setFulfillment('Delivery')">🚚 Delivery</button>
+          <button type="button" id="modePickup" class="toggle-opt" onclick="setFulfillment('Pickup')">🏪 Store Pickup</button>
+        </div>
+
+        <div id="zoneSelectWrap" class="form-group">
+          <label>Delivery Zone</label>
+          <select id="deliveryZoneSelect" onchange="updateCartTotals()"></select>
+        </div>
+
+        <div class="form-group">
+          <input type="text" id="custName" placeholder="Your Full Name *" required />
+        </div>
+        <div class="form-group">
+          <input type="tel" id="custPhone" placeholder="Phone / WhatsApp Number *" required />
+        </div>
+        <div id="addressInputWrap" class="form-group">
+          <input type="text" id="custAddress" placeholder="Street / Landmark / Hostel / House No. *" />
+        </div>
+
+        <!-- Printable Paper Receipt -->
+        <div id="paperReceipt" class="paper-receipt">
+          <div class="receipt-top">
+            <strong id="recStoreName">STOREFRONT</strong>
+            <span id="recDate">--</span>
+            <span id="recOrderId">ORDER #--</span>
+          </div>
+          <div class="receipt-divider">--------------------------------</div>
+          <div id="recItems" class="receipt-lines"></div>
+          <div class="receipt-divider">--------------------------------</div>
+          <div class="receipt-row"><span>Subtotal</span><span id="recSubtotal">GH₵ 0.00</span></div>
+          <div class="receipt-row"><span>Delivery Fee</span><span id="recDelivery">GH₵ 0.00</span></div>
+          <div class="receipt-divider">================================</div>
+          <div class="receipt-row total"><span>TOTAL DUE</span><span id="recTotal">GH₵ 0.00</span></div>
+          <div class="receipt-divider">================================</div>
+          <p class="receipt-foot">Thank you for shopping with us!</p>
+        </div>
+
+        <div class="checkout-btns">
+          <button type="button" class="btn-secondary" onclick="printPaperReceipt()">🖨 Print / Save Paper Receipt</button>
+          <button type="button" class="btn-whatsapp" onclick="submitAndSendWhatsApp()">💬 Place Order & Open WhatsApp</button>
+        </div>
       </div>
+    </div>
+  </section>
 
-      <div class="form-stack large-gap">
-        <div class="input-group">
-          <label class="field-label">Your Security Answer</label>
-          <input type="text" id="resetSecAnswerInput" class="field-input big-input" placeholder="Enter your answer" />
+  <!-- 3. Full-Screen Support: AI Assistant + WhatsApp Tab -->
+  <section id="aiScreen" class="fullscreen-page">
+    <div class="fs-header">
+      <button class="back-btn" onclick="closeFullScreen('aiScreen')">← Back</button>
+      <h4>Store Support</h4>
+      <button class="btn-whatsapp btn-xs" onclick="openWhatsAppSupport()">💬 WhatsApp</button>
+    </div>
+    <div class="fs-body ai-body">
+      <div class="support-tabs-bar">
+        <button class="stab active">🤖 AI Instant Assistant</button>
+        <button class="stab" onclick="openWhatsAppSupport()">💬 Live WhatsApp Chat ↗</button>
+      </div>
+      <div id="aiChatFeed" class="ai-feed">
+        <div class="ai-msg bot">Hi! 👋 Ask me about available products, prices, delivery fees, or location.</div>
+      </div>
+      <div class="ai-chips">
+        <button onclick="askAiQuick('What products are in stock?')">📦 In Stock</button>
+        <button onclick="askAiQuick('What are your delivery fees?')">🚚 Delivery Fees</button>
+        <button onclick="askAiQuick('Where is your location?')">📍 Location</button>
+        <button onclick="askAiQuick('How do I order?')">🛒 How to Order</button>
+      </div>
+      <form class="ai-input-bar" onsubmit="sendAiMessage(event)">
+        <input type="text" id="aiUserInput" placeholder="Ask store assistant..." required />
+        <button type="submit" class="btn-primary btn-sm">Send</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== ADMIN APP (?admin=true) ==================== -->
+  <div id="adminApp" class="admin-shell">
+
+    <!-- 1. Admin Auth Gate (Sign Up / Login / Reset) -->
+    <div id="adminAuthGate" class="auth-center">
+      <div class="auth-card">
+        <div class="auth-top">
+          <span class="auth-badge">🛡 STORE OWNER PORTAL</span>
+          <button class="icon-btn theme-toggle" onclick="toggleTheme()">🌓</button>
         </div>
 
-        <div class="input-group">
-          <label class="field-label">New Password</label>
-          <input type="password" id="resetNewPass" class="field-input big-input" placeholder="Minimum 4 characters" />
-        </div>
+        <!-- First-Time Owner Sign Up -->
+        <form id="adminSignupForm" class="auth-form" onsubmit="handleAdminSignup(event)">
+          <h2>Create Owner Account</h2>
+          <p class="muted">Set up your private Firebase admin access</p>
+          <input type="text" id="regStoreName" placeholder="Store Name (e.g. STAR KING)" required />
+          <input type="text" id="regUsername" placeholder="Admin Username" required />
+          <input type="email" id="regEmail" placeholder="Admin Email (for Firebase Auth)" required />
+          <input type="password" id="regPass" placeholder="Password (min 6 chars)" minlength="6" required />
+          <input type="password" id="regPassConfirm" placeholder="Confirm Password" minlength="6" required />
+          <input type="password" id="regPin" placeholder="4-Digit Quick PIN" maxlength="4" pattern="\d{4}" required />
+          <button type="submit" class="btn-primary full-w">Create Account & Open Dashboard</button>
+        </form>
 
-        <div class="input-group">
-          <label class="field-label">Confirm New Password</label>
-          <input type="password" id="resetNewPassConfirm" class="field-input big-input" placeholder="Re-enter new password" />
-        </div>
-
-        <div class="input-group">
-          <label class="field-label">New 4-Digit PIN</label>
-          <input type="password" id="resetNewPin" class="field-input big-input" maxlength="6" inputmode="numeric" placeholder="e.g. 1234" />
-        </div>
-
-        <button class="primary-btn full-w big-btn" onclick="handleAdminReset()">Reset & Unlock Dashboard</button>
-        <button class="link-btn" style="text-align:center;" onclick="showLockCard()">← Back to Login</button>
+        <!-- Admin Login -->
+        <form id="adminLoginForm" class="auth-form" onsubmit="handleAdminLogin(event)">
+          <h2>Admin Sign In</h2>
+          <p class="muted">Authenticated access required</p>
+          <input type="email" id="loginEmail" placeholder="Admin Email" required />
+          <input type="password" id="loginPass" placeholder="Password" required />
+          <button type="submit" class="btn-primary full-w">Sign In</button>
+          <div class="pin-divider"><span>OR QUICK PIN UNLOCK</span></div>
+          <div class="pin-row">
+            <input type="password" id="quickPinInput" placeholder="4-Digit PIN" maxlength="4" />
+            <button type="button" class="btn-secondary" onclick="unlockWithPin()">Unlock</button>
+          </div>
+          <div class="auth-links">
+            <button type="button" class="link-btn" onclick="sendPasswordReset()">Forgot Password?</button>
+            <a href="./" class="link-btn">← Customer Store</a>
+          </div>
+        </form>
       </div>
     </div>
 
-    <!-- 4. UNLOCKED ADMIN DASHBOARD -->
-    <div id="adminDashboard" class="hidden">
-      <header class="admin-top-bar">
+    <!-- 2. Admin Control Centre (Visible only when signed in) -->
+    <div id="adminWorkspace" class="admin-workspace">
+      <header class="admin-topbar">
         <div>
-          <h2>⚡ Admin Dashboard</h2>
-          <span class="muted-count">Store Management</span>
+          <h2 id="admHeaderStore">STAR 👑 KING</h2>
+          <span class="status-dot">● Live Business Control Centre</span>
         </div>
-        <div class="admin-top-actions">
-          <button class="outline-btn small-btn" onclick="exitAdminToStore()">Store</button>
-          <button class="outline-btn small-btn danger-border" onclick="logoutAdmin()">Lock</button>
+        <div class="topbar-actions">
+          <button class="icon-btn theme-toggle" onclick="toggleTheme()">🌓</button>
+          <button class="btn-secondary btn-xs" onclick="lockAdminSession()">🔒 Lock</button>
+          <button class="btn-danger btn-xs" onclick="logoutAdmin()">Logout</button>
         </div>
       </header>
 
-      <div class="admin-tabs-bar">
-        <button class="admin-tab-btn active" data-atab="overview" onclick="switchAdminTab('overview')">📊 Orders</button>
-        <button class="admin-tab-btn" data-atab="products" onclick="switchAdminTab('products')">📦 Products</button>
-        <button class="admin-tab-btn" data-atab="settings" onclick="switchAdminTab('settings')">⚙️ Settings</button>
-        <button class="admin-tab-btn" data-atab="security" onclick="switchAdminTab('security')">🔐 Security</button>
-      </div>
+      <!-- 7 Clean Horizontal Navigation Tabs -->
+      <nav class="admin-tabs">
+        <button class="atab active" data-tab="admDashboard" onclick="switchAdminTab('admDashboard', this)">📊 Dashboard</button>
+        <button class="atab" data-tab="admProducts" onclick="switchAdminTab('admProducts', this)">📦 Products</button>
+        <button class="atab" data-tab="admBuyers" onclick="switchAdminTab('admBuyers', this)">👥 Buyers & Orders</button>
+        <button class="atab" data-tab="admDelivery" onclick="switchAdminTab('admDelivery', this)">🚚 Delivery</button>
+        <button class="atab" data-tab="admSettings" onclick="switchAdminTab('admSettings', this)">⚙ Settings</button>
+        <button class="atab" data-tab="admReviews" onclick="switchAdminTab('admReviews', this)">💬 Reviews & AI</button>
+        <button class="atab" data-tab="admSecurity" onclick="switchAdminTab('admSecurity', this)">🛡 Security</button>
+      </nav>
 
-      <!-- TAB 1: ORDERS -->
-      <div id="atab-overview" class="admin-subview">
-        <div class="stats-grid">
-          <div class="stat-box">
-            <span class="stat-lbl">ORDERS</span>
-            <span id="statOrders" class="stat-val">0</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-lbl">REVENUE</span>
-            <span id="statRevenue" class="stat-val">GH₵0</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-lbl">PRODUCTS</span>
-            <span id="statProducts" class="stat-val">0</span>
-          </div>
+      <!-- TAB 1: DASHBOARD -->
+      <section id="admDashboard" class="admin-panel active">
+        <div class="stat-grid-4">
+          <div class="stat-card"><span>Total Revenue</span><strong id="statRevenue">GH₵ 0</strong></div>
+          <div class="stat-card"><span>Total Orders</span><strong id="statOrders">0</strong></div>
+          <div class="stat-card"><span>Total Buyers</span><strong id="statBuyers">0</strong></div>
+          <div class="stat-card"><span>Active Products</span><strong id="statProducts">0</strong></div>
         </div>
-        <section class="admin-card">
-          <div class="section-head">
-            <h4>🧾 Recent Orders</h4>
-            <button class="link-btn danger" onclick="clearAdminOrders()">Clear</button>
-          </div>
-          <div id="adminOrdersList"></div>
-        </section>
-      </div>
-      <!-- TAB 2: PRODUCTS -->
-      <div id="atab-products" class="admin-subview hidden">
-        <section class="admin-card">
-          <div class="section-head">
-            <h4>+ Publish New Product</h4>
-          </div>
-          <div class="form-stack">
-            <label class="file-upload-box">
-              <input type="file" id="prodImageInput" accept="image/*" onchange="handleProductImageSelect(event)" hidden />
-              <img id="prodImagePreview" class="upload-preview hidden" alt="Preview" />
-              <span id="uploadPlaceholder">📷 Tap to Select Photo</span>
-            </label>
-            <input type="text" id="prodName" class="field-input big-input" placeholder="Product Name *" />
-            <div class="two-col">
-              <input type="number" id="prodPrice" class="field-input big-input" placeholder="Price (GH₵) *" />
-              <input type="number" id="prodOldPrice" class="field-input big-input" placeholder="Old Price" />
-            </div>
-            <select id="prodCategory" class="field-input big-input">
-              <option value="Jerseys">Jerseys</option>
-              <option value="Sneakers">Sneakers</option>
-              <option value="Tech">Tech</option>
-              <option value="Combos">Combos</option>
+        <div class="panel-card">
+          <h4>Best-Selling Products</h4>
+          <div id="bestSellersAdminList" class="stack-list"></div>
+        </div>
+        <div class="panel-card">
+          <h4>Recent Activity</h4>
+          <div id="recentActivityList" class="stack-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PRODUCTS & INVENTORY -->
+      <section id="admProducts" class="admin-panel">
+        <div class="stat-grid-4">
+          <div class="stat-card"><span>Total</span><strong id="prodStatTotal">0</strong></div>
+          <div class="stat-card"><span>Available</span><strong id="prodStatAvail" class="txt-green">0</strong></div>
+          <div class="stat-card"><span>Low Stock</span><strong id="prodStatLow" class="txt-amber">0</strong></div>
+          <div class="stat-card"><span>Out of Stock</span><strong id="prodStatOut" class="txt-red">0</strong></div>
+        </div>
+
+        <form id="productForm" class="panel-card" onsubmit="saveProduct(event)">
+          <h4 id="prodFormTitle">+ Add New Product</h4>
+          <input type="hidden" id="editProdId" />
+          <div class="form-grid-2">
+            <input type="text" id="prodName" placeholder="Product Name *" required />
+            <select id="prodCategory"></select>
+            <input type="number" id="prodPrice" placeholder="Selling Price (GH₵) *" step="0.01" required />
+            <input type="number" id="prodOldPrice" placeholder="Old Price (Optional)" step="0.01" />
+            <input type="number" id="prodStock" placeholder="Stock Quantity *" min="0" required />
+            <select id="prodStatus">
+              <option value="Available">Available</option>
+              <option value="Out of Stock">Out of Stock</option>
             </select>
-            <input type="text" id="prodOptions" class="field-input big-input" placeholder="Sizes / Colors (e.g. S, M, L, XL or Black, White)" />
-            <input type="text" id="prodDesc" class="field-input big-input" placeholder="Details / Description" />
-            <button class="primary-btn full-w big-btn" onclick="publishProduct()">Publish Product</button>
           </div>
-        </section>
+          <input type="text" id="prodOptions" placeholder="Sizes / Colors (comma separated, e.g. S, M, L, XL)" />
+          <textarea id="prodDesc" rows="2" placeholder="Product description..."></textarea>
+          <div class="img-upload-row">
+            <input type="file" id="prodImgFile" accept="image/*" onchange="handleImageUpload(event)" />
+            <input type="url" id="prodImgUrl" placeholder="Or paste image URL..." />
+          </div>
+          <label class="check-row"><input type="checkbox" id="prodFeatured" /> Show in Featured / Homepage</label>
+          <div class="btn-row">
+            <button type="submit" class="btn-primary">Save Product</button>
+            <button type="button" class="btn-secondary" onclick="resetProductForm()">Reset</button>
+          </div>
+        </form>
 
-        <section class="admin-card">
-          <div class="section-head">
-            <h4>📦 Manage Products</h4>
-            <button class="link-btn" onclick="copyAdminLink()">Copy Admin Link</button>
-          </div>
-          <div id="adminProductsList"></div>
-        </section>
-      </div>
+        <div class="panel-card">
+          <h4>Manage Existing Products</h4>
+          <div id="adminProductsList" class="stack-list"></div>
+        </div>
+      </section>
 
-      <!-- TAB 3: SETTINGS -->
-      <div id="atab-settings" class="admin-subview hidden">
-        <section class="admin-card">
-          <div class="section-head">
-            <h4>⚙️ Store Settings</h4>
-          </div>
-          <div class="form-stack">
-            <input type="text" id="setStoreName" class="field-input big-input" placeholder="Store Name" />
-            <input type="text" id="setWhatsapp" class="field-input big-input" placeholder="WhatsApp Number (233...)" />
-            <input type="text" id="setLocation" class="field-input big-input" placeholder="Store Location" />
-            <input type="text" id="setDeliveryInfo" class="field-input big-input" placeholder="Delivery Info" />
-            <input type="text" id="setReturnPolicy" class="field-input big-input" placeholder="Return Policy" />
-            <button class="primary-btn full-w big-btn" onclick="saveStoreSettings()">Save Settings</button>
-          </div>
-        </section>
+      <!-- TAB 3: BUYERS & ORDERS -->
+      <section id="admBuyers" class="admin-panel">
+        <div class="stat-grid-4">
+          <div class="stat-card"><span>Total Buyers</span><strong id="ordStatBuyers">0</strong></div>
+          <div class="stat-card"><span>New</span><strong id="ordStatNew">0</strong></div>
+          <div class="stat-card"><span>Pending</span><strong id="ordStatPending">0</strong></div>
+          <div class="stat-card"><span>Completed</span><strong id="ordStatDone">0</strong></div>
+        </div>
 
-        <section class="admin-card">
-          <div class="section-head">
-            <h4>🚚 Delivery Fees (GH₵)</h4>
-            <button class="link-btn" onclick="addDeliveryZonePrompt()">+ Add Zone</button>
-          </div>
-          <div id="adminDeliveryList" class="form-stack"></div>
-        </section>
-      </div>
+        <div class="sub-switch">
+          <button id="subBtnOrders" class="sub-pill active" onclick="toggleBuyersSub('orders')">🧾 Orders Management</button>
+          <button id="subBtnCustomers" class="sub-pill" onclick="toggleBuyersSub('customers')">👥 Customer Profiles</button>
+        </div>
 
-      <!-- TAB 4: SECURITY -->
-      <div id="atab-security" class="admin-subview hidden">
-        <section class="admin-card">
-          <div class="section-head">
-            <h4>🔐 Biometrics & Credentials</h4>
-          </div>
-          <div class="form-stack">
-            <button id="setupBioBtn" class="bio-btn full-w big-btn" onclick="registerDeviceBiometrics()">
-              👆 Enable Fingerprint / Face ID
-            </button>
-            <p id="bioStatusText" class="muted-count">1-tap login with your phone sensor.</p>
-            <input type="text" id="newAdminUser" class="field-input big-input" placeholder="New Username (optional)" />
-            <input type="password" id="newAdminPass" class="field-input big-input" placeholder="New Password (optional)" />
-            <input type="password" id="newAdminPin" class="field-input big-input" maxlength="6" inputmode="numeric" placeholder="New 4-Digit PIN (optional)" />
-            <button class="primary-btn full-w big-btn" onclick="updateAdminCredentials()">Save Credentials</button>
-          </div>
-        </section>
-      </div>
+        <div id="ordersManageList" class="stack-list"></div>
+        <div id="customersProfileList" class="stack-list" style="display:none;"></div>
+      </section>
+
+      <!-- TAB 4: DELIVERY -->
+      <section id="admDelivery" class="admin-panel">
+        <div class="panel-card">
+          <h4>Delivery Zones & Fees (GH₵)</h4>
+          <div id="adminZonesList" class="stack-list"></div>
+          <form class="inline-form" onsubmit="addDeliveryZone(event)">
+            <input type="text" id="newZoneName" placeholder="Zone Name (e.g. Takoradi)" required />
+            <input type="number" id="newZoneFee" placeholder="Fee (GH₵)" min="0" required />
+            <button type="submit" class="btn-primary btn-sm">+ Add</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 5: STORE SETTINGS -->
+      <section id="admSettings" class="admin-panel">
+        <form class="panel-card" onsubmit="saveStoreSettings(event)">
+          <h4>Store Profile & Links</h4>
+          <input type="text" id="setStoreName" placeholder="Store Name" required />
+          <input type="tel" id="setWhatsapp" placeholder="WhatsApp Number (e.g. 233256629533)" required />
+          <input type="text" id="setLocation" placeholder="Store Location" />
+          <input type="text" id="setDeliveryInfo" placeholder="Delivery Summary" />
+          <input type="text" id="setReturnPolicy" placeholder="Return Policy" />
+          <button type="submit" class="btn-primary">Save Store Settings</button>
+        </form>
+        <div class="panel-card">
+          <h4>Share Store Links</h4>
+          <button class="btn-secondary full-w" onclick="copyShareLink('store')">📋 Copy Customer Storefront Link</button>
+          <button class="btn-secondary full-w" onclick="copyShareLink('admin')">🔐 Copy Private Admin Link</button>
+        </div>
+      </section>
+
+      <!-- TAB 6: REVIEWS & AI SUPPORT -->
+      <section id="admReviews" class="admin-panel">
+        <div class="panel-card">
+          <h4>Customer Reviews</h4>
+          <div id="adminReviewsList" class="stack-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 7: SECURITY -->
+      <section id="admSecurity" class="admin-panel">
+        <div class="panel-card">
+          <h4>Session & Access Info</h4>
+          <p class="muted">Last Login: <strong id="secLastLogin">--</strong></p>
+          <p class="muted">Auto-lock enabled after 15 mins of inactivity.</p>
+          <button class="btn-danger btn-sm" onclick="logoutAdmin()">Sign Out Everywhere</button>
+        </div>
+        <form class="panel-card" onsubmit="updateAdminCredentials(event)">
+          <h4>Change Username / Quick PIN</h4>
+          <input type="text" id="secNewUser" placeholder="New Admin Username" required />
+          <input type="password" id="secNewPin" placeholder="New 4-Digit PIN" maxlength="4" pattern="\d{4}" required />
+          <button type="submit" class="btn-primary">Update Credentials</button>
+        </form>
+        <div class="panel-card">
+          <h4>Security Activity Log</h4>
+          <div id="securityLogsList" class="stack-list"></div>
+        </div>
+      </section>
     </div>
-  </section>
+  </div>
 
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <!-- Toast Notification -->
+  <div id="toastBox" class="toast-box"></div>
+
+  <!-- Firebase & App Logic -->
+  <script type="module" src="app.js"></script>
 </body>
 </html>

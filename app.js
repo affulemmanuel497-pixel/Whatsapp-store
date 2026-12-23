@@ -1,1155 +1,1124 @@
-/* ================= STATE & STORAGE ================= */
-let cart = JSON.parse(localStorage.getItem("ws_cart") || "[]");
-let savedIds = JSON.parse(localStorage.getItem("ws_saved") || "[]");
-let products = JSON.parse(localStorage.getItem("ws_products")) || [...STORE_CONFIG.defaultProducts];
-let deliveryZones = JSON.parse(localStorage.getItem("ws_zones")) || [...STORE_CONFIG.defaultDeliveryZones];
-let orders = JSON.parse(localStorage.getItem("ws_orders") || "[]");
+import { initializeApp } from "https://gstatic.com";
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  onAuthStateChanged,
+  signOut
+} from "https://gstatic.com";
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  onSnapshot
+} from "https://gstatic.com";
 
-let storeMeta = JSON.parse(localStorage.getItem("ws_meta")) || {
-  storeName: STORE_CONFIG.storeName,
-  whatsappNumber: STORE_CONFIG.whatsappNumber,
-  location: STORE_CONFIG.location,
-  deliveryInfo: STORE_CONFIG.deliveryInfo,
-  returnPolicy: STORE_CONFIG.returnPolicy
+const app = initializeApp(STORE_CONFIG.firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const storeRef = doc(db, "stores", STORE_CONFIG.storeId || "main-store");
+
+let storeData = {
+  settings: {
+    storeName: STORE_CONFIG.storeName,
+    whatsappNumber: STORE_CONFIG.whatsappNumber,
+    location: STORE_CONFIG.location,
+    deliveryInfo: STORE_CONFIG.deliveryInfo,
+    returnPolicy: STORE_CONFIG.returnPolicy
+  },
+  products: [],
+  orders: [],
+  zones: STORE_CONFIG.defaultDeliveryZones || [],
+  reviews: STORE_CONFIG.reviews || [],
+  adminProfile: null,
+  securityLogs: []
 };
 
-let adminAuth = JSON.parse(localStorage.getItem("ws_admin_auth")) || null;
-
+let cart = JSON.parse(localStorage.getItem("ws_cart") || "[]");
+let savedIds = JSON.parse(localStorage.getItem("ws_saved") || "[]");
 let activeCategory = "All";
-let bannerIndex = 0;
-let pendingImageBase64 = "";
-let aiInitialized = false;
-let activeModalProductId = null;
-let selectedModalOption = "";
+let fulfillmentMode = "Delivery";
+let currentDetailProd = null;
+let selectedDetailOpt = "";
+let detailQty = 1;
+const isAdminMode = new URLSearchParams(window.location.search).get("admin") === "true";
 
-function saveLocalState() {
-  localStorage.setItem("ws_cart", JSON.stringify(cart));
-  localStorage.setItem("ws_saved", JSON.stringify(savedIds));
-  localStorage.setItem("ws_products", JSON.stringify(products));
-  localStorage.setItem("ws_zones", JSON.stringify(deliveryZones));
-  localStorage.setItem("ws_orders", JSON.stringify(orders));
-  localStorage.setItem("ws_meta", JSON.stringify(storeMeta));
-  if (adminAuth) {
-    localStorage.setItem("ws_admin_auth", JSON.stringify(adminAuth));
+function initTheme() {
+  const saved = localStorage.getItem("ws_theme") || "light";
+  document.documentElement.setAttribute("data-theme", saved);
+}
+
+window.toggleTheme = () => {
+  const cur = document.documentElement.getAttribute("data-theme");
+  const next = cur === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("ws_theme", next);
+};
+
+function showToast(msg) {
+  const el = document.getElementById("toastBox");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function money(val) {
+  return (STORE_CONFIG.currency || "GH₵") + " " + Number(val || 0).toFixed(2);
+}
+
+async function syncStoreDoc(patch) {
+  storeData = { ...storeData, ...patch };
+  await setDoc(storeRef, storeData, { merge: true });
+}
+
+initTheme();
+
+if (isAdminMode) {
+  document.getElementById("adminApp").classList.add("active");
+} else {
+  document.getElementById("customerApp").classList.add("active");
+}
+
+onSnapshot(storeRef, async (snap) => {
+  if (snap.exists()) {
+    storeData = { ...storeData, ...snap.data() };
+  } else {
+    await setDoc(storeRef, storeData);
   }
-}
-
-/* ================= CRYPTO & CLOUD SYNC ================= */
-async function sha256(str) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-async function pullCloudData() {
-  const { binId, apiKey } = STORE_CONFIG.cloudSync || {};
-  if (!binId || !apiKey) return;
-  try {
-    const res = await fetch(`https://jsonbin.io{binId}/latest`, {
-      headers: { "X-Master-Key": apiKey }
-    });
-    if (!res.ok) return;
-    const data = (await res.json()).record;
-    if (data.products) products = data.products;
-    if (data.deliveryZones) deliveryZones = data.deliveryZones;
-    if (data.orders) orders = data.orders;
-    if (data.storeMeta) storeMeta = { ...storeMeta, ...data.storeMeta };
-    if (data.adminAuth) adminAuth = data.adminAuth;
-    saveLocalState();
-  } catch (e) {
-    console.warn("Offline mode active");
+  if (isAdminMode) {
+    refreshAdminAuthView();
+    renderAdminAll();
+  } else {
+    renderStorefront();
   }
-}
+});
+// ==================== PART 2: STOREFRONT & PRODUCT DETAILS ====================
+function renderStorefront() {
+  const s = storeData.settings;
+  document.getElementById("storeTitle").textContent = s.storeName;
+  document.getElementById("storeLogo").textContent = (s.storeName || "S")[0].toUpperCase();
+  document.getElementById("infoLocation").textContent = s.location || "-";
+  document.getElementById("infoDelivery").textContent = s.deliveryInfo || "-";
+  document.getElementById("infoReturn").textContent = s.returnPolicy || "-";
+  document.getElementById("recStoreName").textContent = s.storeName;
 
-async function pushCloudData() {
-  saveLocalState();
-  const { binId, apiKey } = STORE_CONFIG.cloudSync || {};
-  if (!binId || !apiKey) return;
-  try {
-    await fetch(`https://jsonbin.io{binId}`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Master-Key": apiKey
-      },
-      body: JSON.stringify({ products, deliveryZones, orders, storeMeta, adminAuth })
-    });
-  } catch (e) {
-    console.warn("Cloud sync skipped");
+  const b = (STORE_CONFIG.banners || [])[0];
+  if (b) {
+    document.getElementById("bannerTag").textContent = b.tag;
+    document.getElementById("bannerTitle").textContent = b.title;
+    document.getElementById("bannerSub").textContent = b.subtitle;
+    document.getElementById("bannerCta").textContent = b.cta;
   }
-}
-async function pullCloudData() {
-  const { binId, apiKey } = STORE_CONFIG.cloudSync || {};
-  if (!binId || !apiKey) return;
-  const host = "api." + "jsonbin.io";
-  try {
-    const res = await fetch("https://" + host + "/v3/b/" + binId + "/latest", {
-      headers: { "X-Master-Key": apiKey }
-    });
-    if (!res.ok) return;
-    const data = (await res.json()).record;
-    if (data.products) products = data.products;
-    if (data.deliveryZones) deliveryZones = data.deliveryZones;
-    if (data.orders) orders = data.orders;
-    if (data.storeMeta) storeMeta = { ...storeMeta, ...data.storeMeta };
-    if (data.adminAuth) adminAuth = data.adminAuth;
-    saveLocalState();
-  } catch (e) {
-    console.warn("Offline mode active");
-  }
+
+  const cats = STORE_CONFIG.categories || [{ name: "All", icon: "⊞" }];
+  document.getElementById("categoryPills").innerHTML = cats
+    .map(function (c) {
+      const cls = activeCategory === c.name ? "cat-pill active" : "cat-pill";
+      return `<button class="${cls}" onclick="selectCategory('${c.name}')">${c.icon} ${c.name}</button>`;
+    })
+    .join("");
+
+  const featured = storeData.products.filter((p) => p.featured).slice(0, 4);
+  document.getElementById("featuredGrid").innerHTML = featured.length
+    ? featured.map(productCardHTML).join("")
+    : `<p class="muted">No featured items yet.</p>`;
+
+  renderCatalog();
+  renderSaved();
+  renderStoreReviews();
+  updateCartBadges();
 }
 
-async function pushCloudData() {
-  saveLocalState();
-  const { binId, apiKey } = STORE_CONFIG.cloudSync || {};
-  if (!binId || !apiKey) return;
-  const host = "api." + "jsonbin.io";
-  try {
-    await fetch("https://" + host + "/v3/b/" + binId, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Master-Key": apiKey
-      },
-      body: JSON.stringify({ products, deliveryZones, orders, storeMeta, adminAuth })
-    });
-  } catch (e) {
-    console.warn("Cloud sync skipped");
-  }
-}
-
-/* ================= STORE BRANDING & BUYER UI ================= */
-function applyStoreBranding() {
-  const name = storeMeta.storeName || STORE_CONFIG.storeName;
-  document.title = name;
-  document.getElementById("storeName").textContent = name;
-  document.getElementById("receiptStoreName").textContent = name;
-  document.getElementById("brandLogo").textContent = name.trim().charAt(0).toUpperCase() || "S";
-  document.getElementById("welcomeText").textContent = STORE_CONFIG.welcomeText;
-  document.getElementById("infoLocation").textContent = storeMeta.location;
-  document.getElementById("infoDelivery").textContent = storeMeta.deliveryInfo;
-  document.getElementById("infoReturn").textContent = storeMeta.returnPolicy;
-}
-
-function renderBanners() {
-  const banners = STORE_CONFIG.banners || [];
-  if (!banners.length) return;
-  const b = banners[bannerIndex % banners.length];
-  document.getElementById("promoTag").textContent = b.tag;
-  document.getElementById("promoTitle").textContent = b.title;
-  document.getElementById("promoSubtitle").textContent = b.subtitle;
-  document.getElementById("promoBtn").textContent = b.cta;
-
-  const dots = document.getElementById("bannerDots");
-  dots.innerHTML = banners.map((_, idx) =>
-    `<span class="dot ${idx === bannerIndex % banners.length ? "active" : ""}"></span>`
-  ).join("");
-}
-
-function nextBanner() {
-  bannerIndex = (bannerIndex + 1) % STORE_CONFIG.banners.length;
-  renderBanners();
-}
-
-function handleBannerCta() {
-  const b = STORE_CONFIG.banners[bannerIndex % STORE_CONFIG.banners.length];
-  selectCategory(b.filter || "All");
-  switchTab("shop");
-}
-
-function renderCategories() {
-  const cats = STORE_CONFIG.categories;
-  document.getElementById("categoryRow").innerHTML = cats.map((c) => `
-    <div class="cat-chip ${activeCategory === c.name ? "active" : ""}" onclick="selectCategory('${c.name}'); switchTab('shop');">
-      <div class="cat-circle">${c.icon}</div>
-      <span>${c.name}</span>
-    </div>
-  `).join("");
-
-  document.getElementById("shopPillRow").innerHTML = cats.map((c) => `
-    <button class="pill-btn ${activeCategory === c.name ? "active" : ""}" onclick="selectCategory('${c.name}')">${c.name}</button>
-  `).join("");
-}
-
-function selectCategory(cat) {
+window.selectCategory = (cat) => {
   activeCategory = cat;
-  renderCategories();
-  renderShopGrid();
-}
+  renderStorefront();
+};
 
-function buildProductCardHTML(p) {
-  const isSaved = savedIds.includes(p.id);
-  const c = STORE_CONFIG.currency;
-  const mediaHTML = p.image ? `<img src="${p.image}" alt="${p.name}" />` : (p.emoji || "📦");
-  const hasOpts = (p.options || "").trim().length > 0;
-  return `
-    <div class="product-card">
-      <div class="prod-media" onclick="openProductModal(${p.id})">
-        ${mediaHTML}
-        ${p.discount ? `<span class="discount-badge">${p.discount}</span>` : ""}
-        <button class="save-heart ${isSaved ? "saved" : ""}" onclick="event.stopPropagation(); toggleSave(${p.id})">
-          ${isSaved ? "♥" : "♡"}
-        </button>
-      </div>
-      <div>
-        <div class="prod-title" onclick="openProductModal(${p.id})">${p.name}</div>
-        <div class="price-row">
-          <span class="price-now">${c}${p.price}</span>
-          ${p.oldPrice ? `<span class="price-old">${c}${p.oldPrice}</span>` : ""}
-        </div>
-        <button class="add-btn" onclick="addToCart(${p.id})">${hasOpts ? "Select Size / Color" : "Add to Cart +"}</button>
-      </div>
-    </div>
-  `;
-}
+window.filterByBanner = () => {
+  const b = (STORE_CONFIG.banners || [])[0];
+  activeCategory = b && b.filter ? b.filter : "All";
+  renderStorefront();
+};
 
-function renderFeaturedGrid() {
-  const list = products.slice(0, 6);
-  document.getElementById("featuredGrid").innerHTML = list.length
-    ? list.map(buildProductCardHTML).join("")
-    : `<div class="empty-state" style="grid-column:1/-1;">No products posted yet.</div>`;
-}
-
-function renderShopGrid() {
-  const q = (document.getElementById("searchInput").value || "").toLowerCase().trim();
+window.renderCatalog = () => {
+  const q = (document.getElementById("searchInput").value || "").toLowerCase();
   const sort = document.getElementById("sortSelect").value;
-
-  let filtered = products.filter((p) => {
+  let list = storeData.products.filter((p) => {
     const matchCat = activeCategory === "All" || p.category === activeCategory;
-    const matchSearch = !q || p.name.toLowerCase().includes(q) || (p.desc || "").toLowerCase().includes(q);
-    return matchCat && matchSearch;
+    const matchQ = p.name.toLowerCase().includes(q) || (p.desc || "").toLowerCase().includes(q);
+    return matchCat && matchQ;
   });
+  if (sort === "low") list.sort((a, b) => a.price - b.price);
+  if (sort === "high") list.sort((a, b) => b.price - a.price);
 
-  if (sort === "low") filtered.sort((a, b) => a.price - b.price);
-  if (sort === "high") filtered.sort((a, b) => b.price - a.price);
+  document.getElementById("catalogGrid").innerHTML = list.length
+    ? list.map(productCardHTML).join("")
+    : `<p class="muted">No matching products found.</p>`;
+};
 
-  document.getElementById("shopGrid").innerHTML = filtered.length
-    ? filtered.map(buildProductCardHTML).join("")
-    : `<div class="empty-state" style="grid-column:1/-1;">No matching items found.</div>`;
+function productCardHTML(p) {
+  const out = p.status === "Out of Stock" || Number(p.stock) <= 0;
+  const disc =
+    p.oldPrice && Number(p.oldPrice) > Number(p.price)
+      ? Math.round(((p.oldPrice - p.price) / p.oldPrice) * 100)
+      : 0;
+  const imgUrl = p.image || "https://placehold.co";
+  return `
+    <article class="prod-card">
+      <div class="prod-img-wrap" onclick="openProductDetail('${p.id}')">
+        <img src="${imgUrl}" alt="${p.name}" />
+        ${disc > 0 ? `<span class="discount-tag">-${disc}%</span>` : ""}
+      </div>
+      <div class="prod-body">
+        <div class="prod-title">${p.name}</div>
+        <div class="price-row">
+          <span class="price-now">${money(p.price)}</span>
+          ${p.oldPrice ? `<span class="price-old">${money(p.oldPrice)}</span>` : ""}
+        </div>
+        <span class="stock-txt">${out ? "Out of Stock" : p.stock + " in stock"}</span>
+        <div class="card-btns">
+          <button class="btn-secondary btn-xs" onclick="openProductDetail('${p.id}')">Details</button>
+          <button class="btn-primary btn-xs" ${out ? "disabled" : ""} onclick="quickAddCart('${p.id}')">${out ? "Sold Out" : "+ Cart"}</button>
+        </div>
+      </div>
+    </article>`;
 }
 
-function handleSearch() {
-  switchTab("shop");
-  renderShopGrid();
-}
+window.openFullScreen = (id) => {
+  document.getElementById(id).classList.add("active");
+  if (id === "cartScreen") renderCartScreen();
+};
 
-function renderReviews() {
-  document.getElementById("reviewsList").innerHTML = (STORE_CONFIG.reviews || []).map((r) => `
-    <div class="review-item">
-      <strong>${r.name} • ★★★★★</strong>
-      <p>${r.text}</p>
-    </div>
-  `).join("");
-}
-/* ================= MODAL, SAVED & CART ================= */
-function openProductModal(id) {
-  const p = products.find((item) => item.id === id);
+window.closeFullScreen = (id) => {
+  document.getElementById(id).classList.remove("active");
+};
+
+window.switchCustTab = (tabId, btn) => {
+  document.querySelectorAll(".cust-tab").forEach((t) => t.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach((n) => n.classList.remove("active"));
+  document.getElementById(tabId).classList.add("active");
+  if (btn) btn.classList.add("active");
+};
+
+window.openProductDetail = (id) => {
+  const p = storeData.products.find((x) => x.id === id);
   if (!p) return;
-  activeModalProductId = id;
-  const c = STORE_CONFIG.currency;
-  const isSaved = savedIds.includes(id);
-
-  const mediaBox = document.getElementById("modalMedia");
-  mediaBox.innerHTML = p.image ? `<img src="${p.image}" alt="${p.name}" />` : (p.emoji || "📦");
-
-  const badge = document.getElementById("modalBadge");
-  badge.textContent = p.discount || p.category;
-  badge.style.display = "inline-block";
-
-  document.getElementById("modalTitle").textContent = p.name;
-  document.getElementById("modalPrice").textContent = `${c}${p.price}`;
-  document.getElementById("modalOldPrice").textContent = p.oldPrice ? `${c}${p.oldPrice}` : "";
-  document.getElementById("modalDesc").textContent = p.desc || "Available for fast delivery.";
-
-  const optWrap = document.getElementById("modalOptionsWrap");
-  const optGrid = document.getElementById("modalOptionPills");
+  currentDetailProd = p;
+  detailQty = 1;
   const opts = (p.options || "").split(",").map((s) => s.trim()).filter(Boolean);
+  selectedDetailOpt = opts[0] || "";
 
-  if (opts.length > 0) {
-    selectedModalOption = opts[0];
-    optWrap.classList.remove("hidden");
-    optGrid.innerHTML = opts.map((opt, i) => `
-      <button type="button" class="opt-pill ${i === 0 ? "selected" : ""}" onclick="selectModalOption(this, '${opt.replace(/'/g, "\\'")}')">${opt}</button>
-    `).join("");
+  document.getElementById("detailImg").src = p.image || "https://placehold.co";
+  document.getElementById("detailName").textContent = p.name;
+  document.getElementById("detailPrice").textContent = money(p.price);
+  document.getElementById("detailOldPrice").textContent = p.oldPrice ? money(p.oldPrice) : "";
+  document.getElementById("detailDesc").textContent = p.desc || "Quality item from our store.";
+  document.getElementById("detailQty").textContent = "1";
+  document.getElementById("detailStockBadge").textContent =
+    p.stock > 0 ? "In Stock (" + p.stock + " left)" : "Out of Stock";
+
+  const optWrap = document.getElementById("detailOptionWrap");
+  if (opts.length) {
+    optWrap.style.display = "block";
+    document.getElementById("detailOptions").innerHTML = opts
+      .map(function (o) {
+        const cls = selectedDetailOpt === o ? "opt-chip active" : "opt-chip";
+        return `<button type="button" class="${cls}" onclick="selectDetailOption('${o}')">${o}</button>`;
+      })
+      .join("");
   } else {
-    selectedModalOption = "";
-    optWrap.classList.add("hidden");
-    optGrid.innerHTML = "";
+    optWrap.style.display = "none";
   }
 
-  const saveBtn = document.getElementById("modalSaveBtn");
-  saveBtn.textContent = isSaved ? "♥ Saved" : "♡ Save";
-  saveBtn.onclick = () => {
-    toggleSave(id);
-    openProductModal(id);
-  };
+  document.getElementById("detailSaveBtn").textContent = savedIds.includes(p.id) ? "♥" : "♡";
+  renderProductReviews(p.id);
+  openFullScreen("productScreen");
+};
 
-  document.getElementById("modalAddBtn").onclick = () => {
-    addToCart(id, selectedModalOption);
-    hideProductModal();
-  };
+window.selectDetailOption = (opt) => {
+  selectedDetailOpt = opt;
+  document.querySelectorAll(".opt-chip").forEach((b) => {
+    b.classList.toggle("active", b.textContent === opt);
+  });
+};
 
-  renderProductReviews(p);
-  document.getElementById("productModal").classList.remove("hidden");
+window.changeDetailQty = (delta) => {
+  if (!currentDetailProd) return;
+  detailQty = Math.max(1, Math.min(currentDetailProd.stock || 99, detailQty + delta));
+  document.getElementById("detailQty").textContent = detailQty;
+};
+// ==================== PART 3: CART, RECEIPT & ORDER SUBMISSION ====================
+function saveCartLocal() {
+  localStorage.setItem("ws_cart", JSON.stringify(cart));
+  updateCartBadges();
 }
 
-function renderProductReviews(p) {
-  const list = p.reviews || [];
-  document.getElementById("pdpReviewCount").textContent = `${list.length} review${list.length === 1 ? "" : "s"}`;
-  const box = document.getElementById("pdpReviewsList");
-  if (!list.length) {
-    box.innerHTML = `<p class="muted-count">No reviews yet. Be the first to review this item!</p>`;
-    return;
-  }
-  box.innerHTML = list.map((r) => `
-    <div class="review-item">
-      <strong>${r.name} • ${"★".repeat(r.rating || 5)}</strong>
-      <p>${r.text}</p>
-    </div>
-  `).join("");
+function updateCartBadges() {
+  const count = cart.reduce((sum, item) => sum + item.qty, 0);
+  document.getElementById("headerCartBadge").textContent = count;
+  document.getElementById("navCartCount").textContent = count;
 }
 
-async function submitProductReview() {
-  const p = products.find((item) => item.id === activeModalProductId);
-  if (!p) return;
-  const name = document.getElementById("revAuthorInput").value.trim();
-  const rating = Number(document.getElementById("revRatingInput").value) || 5;
-  const text = document.getElementById("revTextInput").value.trim();
-
-  if (!name || !text) {
-    alert("Please enter your name and review comment.");
-    return;
-  }
-
-  if (!p.reviews) p.reviews = [];
-  p.reviews.unshift({ name, rating, text, date: new Date().toLocaleDateString() });
-  await pushCloudData();
-
-  document.getElementById("revAuthorInput").value = "";
-  document.getElementById("revTextInput").value = "";
-  renderProductReviews(p);
-  alert("Thank you! Your review is now live.");
-}
-
-function selectModalOption(btn, opt) {
-  selectedModalOption = opt;
-  document.querySelectorAll(".opt-pill").forEach((el) => el.classList.remove("selected"));
-  btn.classList.add("selected");
-}
-
-function hideProductModal() {
-  document.getElementById("productModal").classList.add("hidden");
-}
-
-
-function toggleSave(id) {
-  if (savedIds.includes(id)) {
-    savedIds = savedIds.filter((x) => x !== id);
-  } else {
-    savedIds.push(id);
-  }
-  saveLocalState();
-  renderFeaturedGrid();
-  renderShopGrid();
-  renderSavedTab();
-}
-
-function renderSavedTab() {
-  const list = products.filter((p) => savedIds.includes(p.id));
-  document.getElementById("savedCount").textContent = `${list.length} item${list.length === 1 ? "" : "s"}`;
-  document.getElementById("savedGrid").innerHTML = list.length
-    ? list.map(buildProductCardHTML).join("")
-    : `<div class="empty-state" style="grid-column:1/-1;">Tap ♡ on any product to save it here.</div>`;
-}
-
-function addToCart(id, chosenOpt = "") {
-  const p = products.find((item) => item.id === id);
-  if (!p) return;
-
+window.quickAddCart = (id) => {
+  const p = storeData.products.find((x) => x.id === id);
+  if (!p || Number(p.stock) <= 0) return;
   const opts = (p.options || "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (opts.length > 0 && !chosenOpt) {
-    openProductModal(id);
-    return;
-  }
+  pushCartItem(p, 1, opts[0] || "");
+  showToast(p.name + " added to cart");
+};
 
-  const found = cart.find((item) => item.id === id && (item.option || "") === chosenOpt);
-  if (found) {
-    found.qty += 1;
+window.addDetailToCart = (buyNow) => {
+  if (!currentDetailProd || Number(currentDetailProd.stock) <= 0) return;
+  pushCartItem(currentDetailProd, detailQty, selectedDetailOpt);
+  if (buyNow) {
+    closeFullScreen("productScreen");
+    openFullScreen("cartScreen");
   } else {
-    cart.push({ id, qty: 1, option: chosenOpt });
+    showToast("Added to cart!");
   }
-  saveLocalState();
-  updateCartUI();
+};
+
+function pushCartItem(prod, qty, opt) {
+  const key = prod.id + "_" + opt;
+  const existing = cart.find((c) => c.key === key);
+  if (existing) {
+    existing.qty = Math.min(Number(prod.stock) || 99, existing.qty + qty);
+  } else {
+    cart.push({
+      key,
+      id: prod.id,
+      name: prod.name,
+      price: Number(prod.price),
+      qty,
+      option: opt
+    });
+  }
+  saveCartLocal();
 }
 
-function changeCartQty(idx, delta) {
-  if (!cart[idx]) return;
-  cart[idx].qty += delta;
-  if (cart[idx].qty <= 0) {
-    cart.splice(idx, 1);
-  }
-  saveLocalState();
-  updateCartUI();
-}
-
-function clearCart() {
-  if (!cart.length) return;
+window.clearCart = () => {
   cart = [];
-  saveLocalState();
-  updateCartUI();
-}
+  saveCartLocal();
+  renderCartScreen();
+};
 
-function populateDeliveryDropdown() {
-  const sel = document.getElementById("deliveryZone");
-  const prev = sel.value;
-  const c = STORE_CONFIG.currency;
-  sel.innerHTML = deliveryZones.map((z, idx) =>
-    `<option value="${idx}">${z.name} (${c}${z.fee})</option>`
-  ).join("");
-  if (prev && deliveryZones[prev]) sel.value = prev;
-}
+window.setFulfillment = (mode) => {
+  fulfillmentMode = mode;
+  document.getElementById("modeDelivery").classList.toggle("active", mode === "Delivery");
+  document.getElementById("modePickup").classList.toggle("active", mode === "Pickup");
+  document.getElementById("zoneSelectWrap").style.display = mode === "Delivery" ? "block" : "none";
+  document.getElementById("addressInputWrap").style.display = mode === "Delivery" ? "block" : "none";
+  updateCartTotals();
+};
 
-function updateCartUI() {
-  const totalCount = cart.reduce((sum, item) => sum + item.qty, 0);
-  document.getElementById("headerBadge").textContent = totalCount;
-  document.getElementById("navCartCount").textContent = totalCount;
-
+function renderCartScreen() {
   const listEl = document.getElementById("cartItemsList");
-  const checkoutBox = document.getElementById("checkoutSection");
-  const c = STORE_CONFIG.currency;
+  const formWrap = document.getElementById("checkoutFormWrap");
 
   if (!cart.length) {
-    listEl.innerHTML = `<div class="empty-state">Your cart is empty. Tap items in Shop to build your receipt!</div>`;
-    checkoutBox.classList.add("hidden");
+    listEl.innerHTML = `<div class="info-card"><p class="muted">Your cart is empty. Tap items on the homepage to start an order.</p></div>`;
+    formWrap.style.display = "none";
     return;
   }
 
-  checkoutBox.classList.remove("hidden");
-  let subtotal = 0;
-  let receiptHTML = "";
-
-  listEl.innerHTML = cart.map((item, idx) => {
-    const p = products.find((prod) => prod.id === item.id);
-    if (!p) return "";
-    const lineTotal = p.price * item.qty;
-    subtotal += lineTotal;
-    const label = item.option ? `${p.name} [${item.option}]` : p.name;
-
-    receiptHTML += `
-      <div class="receipt-row">
-        <span>${label} x${item.qty}</span>
-        <span>${c}${lineTotal.toFixed(2)}</span>
-      </div>
-    `;
-    return `
-      <div class="cart-row">
+  formWrap.style.display = "block";
+  listEl.innerHTML = cart
+    .map(function (item, idx) {
+      const optHtml = item.option ? `<div class="muted">Option: ${item.option}</div>` : "";
+      return `
+      <div class="cart-item">
         <div>
-          <strong style="font-size:13px;">${label}</strong>
-          <div style="font-size:12px; color:#4ADE80;">${c}${p.price} × ${item.qty} = ${c}${lineTotal}</div>
+          <strong>${item.name}</strong>
+          ${optHtml}
+          <div class="price-now">${money(item.price * item.qty)}</div>
         </div>
-        <div class="qty-controls">
-          <button class="qty-btn" onclick="changeCartQty(${idx}, -1)">-</button>
+        <div class="qty-box">
+          <button onclick="updateCartQty(${idx}, -1)">−</button>
           <span>${item.qty}</span>
-          <button class="qty-btn" onclick="changeCartQty(${idx}, 1)">+</button>
+          <button onclick="updateCartQty(${idx}, 1)">+</button>
         </div>
-      </div>
-    `;
-  }).join("");
+      </div>`;
+    })
+    .join("");
 
-  const zoneIdx = parseInt(document.getElementById("deliveryZone").value || "0", 10);
-  const zone = deliveryZones[zoneIdx] || { name: "Standard", fee: 0 };
-  const totalDue = subtotal + Number(zone.fee || 0);
+  const zoneSel = document.getElementById("deliveryZoneSelect");
+  zoneSel.innerHTML = (storeData.zones || [])
+    .map((z, i) => `<option value="${i}">${z.name} (${money(z.fee)})</option>`)
+    .join("");
 
-  document.getElementById("receiptLines").innerHTML = receiptHTML;
-  document.getElementById("receiptSubtotal").textContent = `${c}${subtotal.toFixed(2)}`;
-  document.getElementById("receiptDelivery").textContent = `${c}${Number(zone.fee).toFixed(2)}`;
-  document.getElementById("receiptTotal").textContent = `${c}${totalDue.toFixed(2)}`;
+  updateCartTotals();
 }
 
-function downloadReceiptImage() {
-  if (!cart.length) return;
-  const c = STORE_CONFIG.currency;
-  const name = document.getElementById("custName").value.trim() || "Customer";
-  const landmark = document.getElementById("custLandmark").value.trim() || "-";
-  const zoneIdx = parseInt(document.getElementById("deliveryZone").value || "0", 10);
-  const zone = deliveryZones[zoneIdx] || { name: "Standard", fee: 0 };
+window.updateCartQty = (idx, delta) => {
+  cart[idx].qty += delta;
+  if (cart[idx].qty <= 0) cart.splice(idx, 1);
+  saveCartLocal();
+  renderCartScreen();
+};
 
-  let subtotal = 0;
-  const rows = cart.map((item) => {
-    const p = products.find((prod) => prod.id === item.id);
-    if (!p) return null;
-    const lineTotal = p.price * item.qty;
-    subtotal += lineTotal;
-    const label = item.option ? `${p.name} [${item.option}]` : p.name;
-    return { left: `${label} x${item.qty}`, right: `${c}${lineTotal.toFixed(2)}` };
-  }).filter(Boolean);
+window.updateCartTotals = () => {
+  const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const zIdx = Number(document.getElementById("deliveryZoneSelect").value || 0);
+  const zone = (storeData.zones || [])[zIdx];
+  const delFee = fulfillmentMode === "Delivery" && zone ? Number(zone.fee) : 0;
+  const total = subtotal + delFee;
 
-  const totalDue = subtotal + Number(zone.fee || 0);
-  const canvas = document.createElement("canvas");
-  canvas.width = 640;
-  canvas.height = 420 + rows.length * 42;
-  const ctx = canvas.getContext("2d");
+  document.getElementById("recDate").textContent = new Date().toLocaleString();
+  document.getElementById("recItems").innerHTML = cart
+    .map(function (i) {
+      const label = i.qty + "x " + i.name + (i.option ? " (" + i.option + ")" : "");
+      return `<div class="receipt-row"><span>${label}</span><span>${money(i.price * i.qty)}</span></div>`;
+    })
+    .join("");
+  document.getElementById("recSubtotal").textContent = money(subtotal);
+  document.getElementById("recDelivery").textContent = money(delFee);
+  document.getElementById("recTotal").textContent = money(total);
+};
 
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+window.printPaperReceipt = () => {
+  window.print();
+};
 
-  ctx.fillStyle = "#0F172A";
-  ctx.textAlign = "center";
-  ctx.font = "bold 24px monospace";
-  ctx.fillText("ORDER RECEIPT", 320, 48);
-  ctx.font = "bold 20px monospace";
-  ctx.fillText(storeMeta.storeName || STORE_CONFIG.storeName, 320, 80);
-
-  ctx.textAlign = "left";
-  ctx.font = "16px monospace";
-  ctx.fillText("------------------------------------------------", 32, 112);
-  ctx.fillText(`Customer: ${name}`, 32, 138);
-  ctx.fillText(`Location: ${landmark} (${zone.name})`, 32, 164);
-  ctx.fillText("------------------------------------------------", 32, 190);
-
-  let y = 224;
-  rows.forEach((r) => {
-    ctx.textAlign = "left";
-    ctx.fillText(r.left.slice(0, 34), 32, y);
-    ctx.textAlign = "right";
-    ctx.fillText(r.right, 608, y);
-    y += 40;
-  });
-
-  ctx.textAlign = "left";
-  ctx.fillText("------------------------------------------------", 32, y);
-  y += 32;
-  ctx.fillText("Subtotal:", 32, y);
-  ctx.textAlign = "right";
-  ctx.fillText(`${c}${subtotal.toFixed(2)}`, 608, y);
-
-  y += 32;
-  ctx.textAlign = "left";
-  ctx.fillText("Delivery Fee:", 32, y);
-  ctx.textAlign = "right";
-  ctx.fillText(`${c}${Number(zone.fee).toFixed(2)}`, 608, y);
-
-  y += 32;
-  ctx.textAlign = "left";
-  ctx.fillText("================================================", 32, y);
-  y += 36;
-  ctx.font = "bold 22px monospace";
-  ctx.fillText("TOTAL DUE:", 32, y);
-  ctx.textAlign = "right";
-  ctx.fillText(`${c}${totalDue.toFixed(2)}`, 608, y);
-
-  const link = document.createElement("a");
-  link.download = `Receipt-${Date.now()}.png`;
-  link.href = canvas.toDataURL("image/png");
-  link.click();
-}
-/* ================= WHATSAPP CHECKOUT & FULL-SCREEN AI ================= */
-async function sendWhatsAppOrder() {
-  if (!cart.length) return;
+window.submitAndSendWhatsApp = async () => {
   const name = document.getElementById("custName").value.trim();
-  const landmark = document.getElementById("custLandmark").value.trim();
-  const note = document.getElementById("custNote").value.trim();
+  const phone = document.getElementById("custPhone").value.trim();
+  const address = document.getElementById("custAddress").value.trim();
 
-  if (!name || !landmark) {
-    alert("Please enter your Name and Delivery Location / Landmark.");
+  if (!name || !phone) {
+    showToast("Enter your name and phone number");
+    return;
+  }
+  if (fulfillmentMode === "Delivery" && !address) {
+    showToast("Enter your delivery address");
     return;
   }
 
-  const zoneIdx = parseInt(document.getElementById("deliveryZone").value || "0", 10);
-  const zone = deliveryZones[zoneIdx] || { name: "Standard", fee: 0 };
-  const c = STORE_CONFIG.currency;
-  let subtotal = 0;
+  const subtotal = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const zIdx = Number(document.getElementById("deliveryZoneSelect").value || 0);
+  const zone = (storeData.zones || [])[zIdx];
+  const delFee = fulfillmentMode === "Delivery" && zone ? Number(zone.fee) : 0;
+  const total = subtotal + delFee;
+  const orderId = "ORD-" + Math.floor(100000 + Math.random() * 900000);
 
-  const itemLines = cart.map((item) => {
-    const p = products.find((prod) => prod.id === item.id);
-    if (!p) return "";
-    const lineTotal = p.price * item.qty;
-    subtotal += lineTotal;
-    const label = item.option ? `${p.name} [${item.option}]` : p.name;
-    return `• ${label} (x${item.qty}) — ${c}${lineTotal}`;
-  }).filter(Boolean);
+  document.getElementById("recOrderId").textContent = "ORDER #" + orderId;
 
-  const totalDue = subtotal + Number(zone.fee || 0);
-  const orderId = "ORD-" + Math.floor(1000 + Math.random() * 9000);
-
-  orders.unshift({
+  const newOrder = {
     id: orderId,
-    customer: name,
-    zone: zone.name,
-    landmark,
-    note,
-    items: itemLines.join(", "),
-    total: totalDue,
-    status: "Pending",
-    date: new Date().toLocaleDateString()
-  });
-
-  await pushCloudData();
-
-  const msg = [
-    `*NEW ORDER RECEIPT (${orderId})*`,
-    `*Store:* ${storeMeta.storeName}`,
-    `------------------------`,
-    ...itemLines,
-    `------------------------`,
-    `*Subtotal:* ${c}${subtotal.toFixed(2)}`,
-    `*Delivery (${zone.name}):* ${c}${Number(zone.fee).toFixed(2)}`,
-    `*TOTAL DUE:* ${c}${totalDue.toFixed(2)}`,
-    `------------------------`,
-    `*Customer:* ${name}`,
-    `*Location:* ${landmark}`,
-    note ? `*Note:* ${note}` : ""
-  ].filter(Boolean).join("\n");
-
-  const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
-  const waHost = "api." + "whatsapp.com";
-  const waPath = "/send?phone=";
-  window.location.href = "https://" + waHost + waPath + phone + "&text=" + encodeURIComponent(msg);
-}
-
-function openWhatsAppChat() {
-  const phone = (storeMeta.whatsappNumber || STORE_CONFIG.whatsappNumber).replace(/\D/g, "");
-  const text = "Hello " + storeMeta.storeName + ", I have a question about your products.";
-  const waHost = "api." + "whatsapp.com";
-  const waPath = "/send?phone=";
-  window.location.href = "https://" + waHost + waPath + phone + "&text=" + encodeURIComponent(text);
-}
-
-function openAiFullscreen() {
-  document.getElementById("aiFullscreenView").classList.remove("hidden");
-  if (!aiInitialized) {
-    aiInitialized = true;
-    appendAiBubble(`Hi! Welcome to **${storeMeta.storeName}** 👋 Ask me about available products, prices, delivery fees, or how to order!`, "bot");
-  }
-}
-
-function closeAiFullscreen() {
-  document.getElementById("aiFullscreenView").classList.add("hidden");
-}
-
-function sendAiQuick(text) {
-  document.getElementById("aiInput").value = text;
-  handleAiSend();
-}
-
-function handleAiSend() {
-  const input = document.getElementById("aiInput");
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = "";
-  appendAiBubble(text, "user");
-  setTimeout(() => {
-    appendAiBubble(generateStoreAiReply(text.toLowerCase()), "bot");
-  }, 260);
-}
-
-function appendAiBubble(text, sender) {
-  const box = document.getElementById("aiMessages");
-  const div = document.createElement("div");
-  div.className = `ai-msg ${sender}`;
-  div.innerHTML = text.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>");
-  box.appendChild(div);
-  box.scrollTop = box.scrollHeight;
-}
-
-function generateStoreAiReply(q) {
-  const c = STORE_CONFIG.currency;
-  if (q.includes("deliver") || q.includes("fee") || q.includes("ship")) {
-    const zones = deliveryZones.map((z) => `• ${z.name}: **${c}${z.fee}**`).join("\n");
-    return `🚚 **Delivery Info:**\n${storeMeta.deliveryInfo}\n\n**Delivery Fees:**\n${zones}`;
-  }
-  if (q.includes("where") || q.includes("locat") || q.includes("address")) {
-    return `📍 **Store Location:** ${storeMeta.location}\n\n🔄 **Return Policy:** ${storeMeta.returnPolicy}`;
-  }
-  if (q.includes("order") || q.includes("buy") || q.includes("pay")) {
-    return `🛒 **How to Order:**\n1. Select your item's size/color & tap **Add to Cart +**.\n2. Open the **Cart** tab & select your delivery zone.\n3. Enter your name & landmark, then tap **Send Receipt to WhatsApp**!`;
-  }
-  const matched = products.filter((p) => q.includes(p.name.toLowerCase()) || q.includes(p.category.toLowerCase()));
-  if (matched.length > 0) {
-    return `Here is what we have:\n` + matched.map((p) => `• **${p.name}** — ${c}${p.price}`).join("\n");
-  }
-  if (q.includes("product") || q.includes("price") || q.includes("have") || q.includes("all")) {
-    return `📦 **Available Products:**\n` + products.map((p) => `• **${p.name}** — ${c}${p.price}`).join("\n");
-  }
-  return `I can help with **product prices**, **delivery fees**, **store location**, or **how to order**. Tap a quick button below or ask away!`;
-}
-
-/* ================= SECRET ADMIN PORTAL (?admin=true ONLY) ================= */
-function hideAllAdminCards() {
-  document.getElementById("adminRegisterCard")?.classList.add("hidden");
-  document.getElementById("adminLoginCard")?.classList.add("hidden");
-  document.getElementById("adminResetCard")?.classList.add("hidden");
-  document.getElementById("adminDashboard")?.classList.add("hidden");
-}
-
-function checkSecretAdminMode() {
-  const params = new URLSearchParams(window.location.search);
-  const isAdminUrl = params.get("admin") === "true";
-
-  if (!isAdminUrl) {
-    document.getElementById("buyerAppShell").classList.remove("hidden");
-    document.getElementById("adminPortalShell").classList.add("hidden");
-    return;
-  }
-
-  document.getElementById("buyerAppShell").classList.add("hidden");
-  document.getElementById("adminPortalShell").classList.remove("hidden");
-  hideAllAdminCards();
-
-  if (!adminAuth) {
-    document.getElementById("regStoreName").value = storeMeta.storeName || "";
-    document.getElementById("adminRegisterCard").classList.remove("hidden");
-    return;
-  }
-
-  if (sessionStorage.getItem("ws_admin_unlocked") === "true") {
-    showUnlockedDashboard();
-  } else {
-    showLockCard();
-  }
-}
-
-function showLockCard() {
-  hideAllAdminCards();
-  document.getElementById("adminLoginCard").classList.remove("hidden");
-  const bioBtn = document.getElementById("biometricUnlockBtn");
-  if (adminAuth && adminAuth.bioCredId && window.PublicKeyCredential) {
-    bioBtn.classList.remove("hidden");
-  } else {
-    bioBtn.classList.add("hidden");
-  }
-}
-
-function showResetCard() {
-  hideAllAdminCards();
-  const qLabel = document.getElementById("resetQuestionLabel");
-  if (qLabel && adminAuth && adminAuth.secQuestion) {
-    qLabel.textContent = "Security Question: " + adminAuth.secQuestion;
-  }
-  document.getElementById("adminResetCard").classList.remove("hidden");
-}
-
-function exitAdminToStore() {
-  window.location.href = window.location.pathname;
-}
-
-async function handleAdminRegister() {
-  const sName = document.getElementById("regStoreName").value.trim();
-  const user = document.getElementById("regUser").value.trim();
-  const pass = document.getElementById("regPass").value;
-  const pass2 = document.getElementById("regPassConfirm").value;
-  const pin = document.getElementById("regPin").value.trim();
-  const secQ = document.getElementById("regSecQuestion").value;
-  const secA = document.getElementById("regSecAnswer").value.trim();
-
-  if (!sName || !user || !pass || !pin || !secA) {
-    alert("Please fill in all required fields.");
-    return;
-  }
-  if (pass.length < 4) {
-    alert("Password must be at least 4 characters.");
-    return;
-  }
-  if (pass !== pass2) {
-    alert("Passwords do not match.");
-    return;
-  }
-  if (!/^\d{4,6}$/.test(pin)) {
-    alert("Quick PIN must be 4 to 6 digits.");
-    return;
-  }
-
-  adminAuth = {
-    userHash: await sha256(user.toLowerCase()),
-    passHash: await sha256(pass),
-    pinHash: await sha256(pin),
-    secQuestion: secQ,
-    secAnswerHash: await sha256(secA.toLowerCase()),
-    bioCredId: ""
+    customerName: name,
+    customerPhone: phone,
+    fulfillment: fulfillmentMode,
+    zone: fulfillmentMode === "Delivery" ? (zone ? zone.name : "Standard") : "Store Pickup",
+    address: fulfillmentMode === "Delivery" ? address : "Store Pickup",
+    items: [...cart],
+    subtotal,
+    deliveryFee: delFee,
+    total,
+    status: "New",
+    paymentStatus: "Unpaid",
+    stockDeducted: false,
+    createdAt: new Date().toISOString()
   };
 
-  storeMeta.storeName = sName;
-  applyStoreBranding();
-  await pushCloudData();
+  await syncStoreDoc({ orders: [newOrder, ...(storeData.orders || [])] });
 
-  sessionStorage.setItem("ws_admin_unlocked", "true");
-  showUnlockedDashboard();
+  const itemLines = cart
+    .map((i) => "• " + i.qty + "x " + i.name + (i.option ? " (" + i.option + ")" : "") + " - " + money(i.price * i.qty))
+    .join("\n");
+  const msg =
+    "*NEW ORDER: " + orderId + "*\n" +
+    "*Store:* " + storeData.settings.storeName + "\n\n" +
+    "*Customer:* " + name + "\n" +
+    "*Phone:* " + phone + "\n" +
+    "*Method:* " + newOrder.zone + "\n" +
+    (fulfillmentMode === "Delivery" ? "*Address:* " + address + "\n" : "") +
+    "\n*Items:*\n" + itemLines + "\n\n" +
+    "*Subtotal:* " + money(subtotal) + "\n" +
+    "*Delivery:* " + money(delFee) + "\n" +
+    "*TOTAL DUE:* " + money(total);
+
+  const waNum = (storeData.settings.whatsappNumber || "").replace(/\D/g, "");
+  const waUrl = "https://wa.me" + waNum + "?text=" + encodeURIComponent(msg);
+  window.open(waUrl, "_blank");
+  showToast("Order saved & sent to WhatsApp!");
+};
+
+// ==================== PART 4: SAVED, REVIEWS, AI SUPPORT & ADMIN AUTH ====================
+window.toggleDetailSave = () => {
+  if (!currentDetailProd) return;
+  const id = currentDetailProd.id;
+  if (savedIds.includes(id)) {
+    savedIds = savedIds.filter((x) => x !== id);
+    document.getElementById("detailSaveBtn").textContent = "♡";
+  } else {
+    savedIds.push(id);
+    document.getElementById("detailSaveBtn").textContent = "♥";
+  }
+  localStorage.setItem("ws_saved", JSON.stringify(savedIds));
+  renderSaved();
+};
+
+function renderSaved() {
+  const items = storeData.products.filter((p) => savedIds.includes(p.id));
+  document.getElementById("savedCountLabel").textContent = items.length + " items";
+  document.getElementById("savedGrid").innerHTML = items.length
+    ? items.map(productCardHTML).join("")
+    : `<p class="muted">No saved items yet.</p>`;
 }
 
-async function registerDeviceBiometrics() {
-  if (!window.PublicKeyCredential) {
-    alert("Fingerprint / Face ID is not supported on this browser. Use your 4-digit PIN instead.");
+function renderStoreReviews() {
+  const revs = storeData.reviews || [];
+  document.getElementById("storeReviewsList").innerHTML = revs
+    .slice(0, 5)
+    .map(
+      (r) => `
+      <div class="info-card">
+        <strong>${r.name}</strong> <span class="txt-amber">${"★".repeat(r.stars || 5)}</span>
+        <p class="muted">${r.text}</p>
+      </div>`
+    )
+    .join("");
+}
+
+function renderProductReviews(prodId) {
+  const revs = (storeData.reviews || []).filter((r) => !r.productId || r.productId === prodId);
+  document.getElementById("detailReviewCount").textContent = revs.length;
+  document.getElementById("detailReviewsList").innerHTML = revs
+    .map(
+      (r) => `
+      <div class="info-card">
+        <strong>${r.name}</strong> <span class="txt-amber">${"★".repeat(r.stars || 5)}</span>
+        <p class="muted">${r.text}</p>
+      </div>`
+    )
+    .join("");
+}
+
+window.submitProductReview = async (e) => {
+  e.preventDefault();
+  const rev = {
+    id: "REV-" + Date.now(),
+    productId: currentDetailProd ? currentDetailProd.id : "",
+    name: document.getElementById("revName").value.trim(),
+    stars: Number(document.getElementById("revStars").value),
+    text: document.getElementById("revText").value.trim()
+  };
+  await syncStoreDoc({ reviews: [rev, ...(storeData.reviews || [])] });
+  e.target.reset();
+  renderProductReviews(currentDetailProd ? currentDetailProd.id : "");
+  showToast("Review posted!");
+};
+
+window.openWhatsAppSupport = () => {
+  const waNum = (storeData.settings.whatsappNumber || "").replace(/\D/g, "");
+  const text = "Hello " + storeData.settings.storeName + ", I need help with an order.";
+  const waUrl = "https://wa.me" + waNum + "?text=" + encodeURIComponent(text);
+  window.open(waUrl, "_blank");
+};
+
+window.askAiQuick = (q) => {
+  document.getElementById("aiUserInput").value = q;
+  sendAiMessage({ preventDefault: function () {} });
+};
+
+window.sendAiMessage = (e) => {
+  e.preventDefault();
+  const input = document.getElementById("aiUserInput");
+  const q = input.value.trim();
+  if (!q) return;
+  input.value = "";
+
+  const feed = document.getElementById("aiChatFeed");
+  feed.innerHTML += `<div class="ai-msg user">${q}</div>`;
+
+  const lower = q.toLowerCase();
+  let reply =
+    "Browse items on our homepage, add to cart, and checkout directly to WhatsApp! Or tap the WhatsApp tab above to chat with " +
+    storeData.settings.storeName +
+    ".";
+
+  if (lower.includes("stock") || lower.includes("product") || lower.includes("available")) {
+    const avail = storeData.products.filter((p) => Number(p.stock) > 0);
+    if (avail.length) {
+      const sample = avail
+        .slice(0, 4)
+        .map((p) => p.name + " (" + money(p.price) + ")")
+        .join(", ");
+      reply = "We currently have " + avail.length + " items in stock, including: " + sample + ".";
+    } else {
+      reply = "We are restocking soon! Tap WhatsApp above to ask about incoming items.";
+    }
+  } else if (lower.includes("delivery") || lower.includes("fee") || lower.includes("ship")) {
+    const zones = (storeData.zones || []).map((z) => z.name + ": " + money(z.fee)).join(" | ");
+    reply = "Delivery info: " + storeData.settings.deliveryInfo + ". Rates: " + (zones || "Free pickup available.");
+  } else if (lower.includes("location") || lower.includes("where")) {
+    reply = "We are located at: " + storeData.settings.location + ".";
+  } else if (lower.includes("return") || lower.includes("policy")) {
+    reply = "Return Policy: " + storeData.settings.returnPolicy + ".";
+  }
+
+  feed.innerHTML += `<div class="ai-msg bot">${reply}</div>`;
+  feed.scrollTop = feed.scrollHeight;
+};
+
+// ==================== ADMIN AUTHENTICATION & SESSION ====================
+let adminUnlocked = false;
+let idleTimer = null;
+
+function logSecurityEvent(action, detail) {
+  const entry = {
+    action,
+    detail,
+    time: new Date().toLocaleString()
+  };
+  const logs = [entry, ...(storeData.securityLogs || [])].slice(0, 20);
+  syncStoreDoc({ securityLogs: logs });
+}
+
+function resetIdleTimer() {
+  clearTimeout(idleTimer);
+  if (!adminUnlocked) return;
+  idleTimer = setTimeout(() => {
+    lockAdminSession();
+    showToast("Session locked due to inactivity");
+  }, 15 * 60 * 1000);
+}
+
+["click", "keydown", "touchstart"].forEach((evt) => {
+  window.addEventListener(evt, resetIdleTimer);
+});
+
+onAuthStateChanged(auth, (user) => {
+  if (!isAdminMode) return;
+  if (user && sessionStorage.getItem("ws_admin_unlocked") === "true") {
+    adminUnlocked = true;
+    resetIdleTimer();
+  } else {
+    adminUnlocked = false;
+  }
+  refreshAdminAuthView();
+});
+
+function refreshAdminAuthView() {
+  const gate = document.getElementById("adminAuthGate");
+  const work = document.getElementById("adminWorkspace");
+  const signupForm = document.getElementById("adminSignupForm");
+  const loginForm = document.getElementById("adminLoginForm");
+
+  if (adminUnlocked && auth.currentUser) {
+    gate.style.display = "none";
+    work.classList.add("active");
+    renderAdminAll();
+    return;
+  }
+
+  work.classList.remove("active");
+  gate.style.display = "grid";
+
+  if (!storeData.adminProfile) {
+    signupForm.classList.add("active");
+    loginForm.classList.remove("active");
+  } else {
+    signupForm.classList.remove("active");
+    loginForm.classList.add("active");
+  }
+}
+
+window.handleAdminSignup = async (e) => {
+  e.preventDefault();
+  const storeName = document.getElementById("regStoreName").value.trim();
+  const username = document.getElementById("regUsername").value.trim();
+  const email = document.getElementById("regEmail").value.trim();
+  const pass = document.getElementById("regPass").value;
+  const confirm = document.getElementById("regPassConfirm").value;
+  const pin = document.getElementById("regPin").value.trim();
+
+  if (pass !== confirm) {
+    showToast("Passwords do not match");
+    return;
+  }
+
+  try {
+    await createUserWithEmailAndPassword(auth, email, pass);
+    const profile = {
+      username,
+      email,
+      pin,
+      lastLogin: new Date().toLocaleString()
+    };
+    const updatedSettings = { ...storeData.settings, storeName };
+    await syncStoreDoc({
+      settings: updatedSettings,
+      adminProfile: profile,
+      securityLogs: [{ action: "Signup", detail: "Owner account created", time: new Date().toLocaleString() }]
+    });
+    sessionStorage.setItem("ws_admin_unlocked", "true");
+    adminUnlocked = true;
+    refreshAdminAuthView();
+    showToast("Owner account created!");
+  } catch (err) {
+    showToast(err.message);
+  }
+};
+
+window.handleAdminLogin = async (e) => {
+  e.preventDefault();
+  const email = document.getElementById("loginEmail").value.trim();
+  const pass = document.getElementById("loginPass").value;
+  try {
+    await signInWithEmailAndPassword(auth, email, pass);
+    const profile = { ...(storeData.adminProfile || {}), lastLogin: new Date().toLocaleString() };
+    await syncStoreDoc({ adminProfile: profile });
+    logSecurityEvent("Login", "Admin signed in with password");
+    sessionStorage.setItem("ws_admin_unlocked", "true");
+    adminUnlocked = true;
+    refreshAdminAuthView();
+    showToast("Welcome back!");
+  } catch (err) {
+    showToast("Login failed: " + err.message);
+  }
+};
+
+window.unlockWithPin = () => {
+  const pin = document.getElementById("quickPinInput").value.trim();
+  if (!auth.currentUser) {
+    showToast("Sign in with email & password first");
+    return;
+  }
+  if (storeData.adminProfile && pin === storeData.adminProfile.pin) {
+    sessionStorage.setItem("ws_admin_unlocked", "true");
+    adminUnlocked = true;
+    logSecurityEvent("PIN Unlock", "Unlocked via Quick PIN");
+    refreshAdminAuthView();
+    showToast("Unlocked!");
+  } else {
+    showToast("Invalid 4-digit PIN");
+  }
+};
+
+window.sendPasswordReset = async () => {
+  const email = document.getElementById("loginEmail").value.trim() || (storeData.adminProfile ? storeData.adminProfile.email : "");
+  if (!email) {
+    showToast("Enter your admin email above first");
     return;
   }
   try {
-    const challenge = crypto.getRandomValues(new Uint8Array(32));
-    const userId = crypto.getRandomValues(new Uint8Array(16));
-    const cred = await navigator.credentials.create({
-      publicKey: {
-        challenge,
-        rp: { name: storeMeta.storeName || "WhatsApp Store Admin" },
-        user: { id: userId, name: "store-owner", displayName: "Store Owner" },
-        pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
-        timeout: 60000
-      }
-    });
-    const rawId = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
-    adminAuth.bioCredId = rawId;
-    await pushCloudData();
-    document.getElementById("bioStatusText").textContent = "✅ Fingerprint / Face ID active on this device!";
-    alert("Fingerprint / Face ID enabled! You can now unlock with 1 tap.");
+    await sendPasswordResetEmail(auth, email);
+    showToast("Password reset link sent to " + email);
   } catch (err) {
-    alert("Biometric setup cancelled or unavailable on this screen.");
+    showToast(err.message);
   }
-}
+};
 
-async function unlockWithBiometrics() {
-  if (!adminAuth || !adminAuth.bioCredId) return;
-  try {
-    const rawBytes = Uint8Array.from(atob(adminAuth.bioCredId), (c) => c.charCodeAt(0));
-    const challenge = crypto.getRandomValues(new Uint8Array(32));
-    await navigator.credentials.get({
-      publicKey: {
-        challenge,
-        allowCredentials: [{ type: "public-key", id: rawBytes }],
-        userVerification: "required",
-        timeout: 60000
-      }
-    });
-    sessionStorage.setItem("ws_admin_unlocked", "true");
-    showUnlockedDashboard();
-  } catch (err) {
-    alert("Biometric check failed. Use your PIN or Password.");
-  }
-}
-
-async function handlePinLogin() {
-  const pin = document.getElementById("loginPinInput").value.trim();
-  if (!pin) return;
-  if ((await sha256(pin)) === adminAuth.pinHash) {
-    document.getElementById("loginPinInput").value = "";
-    sessionStorage.setItem("ws_admin_unlocked", "true");
-    showUnlockedDashboard();
-  } else {
-    alert("Incorrect PIN.");
-  }
-}
-
-async function handlePasswordLogin() {
-  const u = document.getElementById("loginUser").value.trim().toLowerCase();
-  const p = document.getElementById("loginPass").value;
-  if (!u || !p) {
-    alert("Enter username and password.");
-    return;
-  }
-  if ((await sha256(u)) === adminAuth.userHash && (await sha256(p)) === adminAuth.passHash) {
-    document.getElementById("loginPass").value = "";
-    sessionStorage.setItem("ws_admin_unlocked", "true");
-    showUnlockedDashboard();
-  } else {
-    alert("Invalid username or password.");
-  }
-}
-
-async function handleAdminReset() {
-  const ans = document.getElementById("resetSecAnswerInput").value.trim().toLowerCase();
-  const newPass = document.getElementById("resetNewPass").value;
-  const newPass2 = document.getElementById("resetNewPassConfirm").value;
-  const newPin = document.getElementById("resetNewPin").value.trim();
-
-  if (!ans || !newPass || !newPin) {
-    alert("Please fill in all fields.");
-    return;
-  }
-  if ((await sha256(ans)) !== adminAuth.secAnswerHash) {
-    alert("Incorrect security answer.");
-    return;
-  }
-  if (newPass.length < 4 || newPass !== newPass2 || !/^\d{4,6}$/.test(newPin)) {
-    alert("Check password match (4+ chars) and PIN (4–6 digits).");
-    return;
-  }
-
-  adminAuth.passHash = await sha256(newPass);
-  adminAuth.pinHash = await sha256(newPin);
-  await pushCloudData();
-
-  sessionStorage.setItem("ws_admin_unlocked", "true");
-  alert("Password & PIN reset successfully!");
-  showUnlockedDashboard();
-}
-
-function logoutAdmin() {
+window.lockAdminSession = () => {
   sessionStorage.removeItem("ws_admin_unlocked");
-  showLockCard();
-}
+  adminUnlocked = false;
+  refreshAdminAuthView();
+};
 
-/* --- 4. DASHBOARD CONTROLS --- */
-function showUnlockedDashboard() {
-  hideAllAdminCards();
-  document.getElementById("adminDashboard").classList.remove("hidden");
+window.logoutAdmin = async () => {
+  logSecurityEvent("Logout", "Admin signed out");
+  sessionStorage.removeItem("ws_admin_unlocked");
+  adminUnlocked = false;
+  await signOut(auth);
+  refreshAdminAuthView();
+};
+// ==================== PART 5: ADMIN DASHBOARD & PRODUCT CRUD ====================
+window.switchAdminTab = (tabId, btn) => {
+  document.querySelectorAll(".admin-panel").forEach((p) => p.classList.remove("active"));
+  document.querySelectorAll(".atab").forEach((b) => b.classList.remove("active"));
+  document.getElementById(tabId).classList.add("active");
+  if (btn) btn.classList.add("active");
+};
 
-  document.getElementById("setStoreName").value = storeMeta.storeName || "";
-  document.getElementById("setWhatsapp").value = storeMeta.whatsappNumber || "";
-  document.getElementById("setLocation").value = storeMeta.location || "";
-  document.getElementById("setDeliveryInfo").value = storeMeta.deliveryInfo || "";
-  document.getElementById("setReturnPolicy").value = storeMeta.returnPolicy || "";
+function renderAdminAll() {
+  if (!adminUnlocked) return;
+  document.getElementById("admHeaderStore").textContent = storeData.settings.storeName || "STORE ADMIN";
 
-  if (adminAuth && adminAuth.bioCredId) {
-    document.getElementById("bioStatusText").textContent = "✅ Fingerprint / Face ID active on this device.";
-  }
+  const orders = storeData.orders || [];
+  const prods = storeData.products || [];
+  const validOrders = orders.filter((o) => o.status !== "Cancelled");
+  const revenue = validOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const uniqueBuyers = new Set(orders.map((o) => o.customerPhone)).size;
 
-  renderDashboardStats();
-  renderAdminOrders();
-  renderAdminProducts();
-  renderAdminDelivery();
-}
-
-function renderDashboardStats() {
-  const c = STORE_CONFIG.currency;
-  const revenue = orders.reduce((sum, o) => sum + Number(o.total || 0), 0);
+  document.getElementById("statRevenue").textContent = money(revenue);
   document.getElementById("statOrders").textContent = orders.length;
-  document.getElementById("statRevenue").textContent = `${c}${revenue}`;
-  document.getElementById("statProducts").textContent = products.length;
+  document.getElementById("statBuyers").textContent = uniqueBuyers;
+  document.getElementById("statProducts").textContent = prods.filter((p) => Number(p.stock) > 0).length;
+
+  const salesMap = {};
+  validOrders.forEach((o) => {
+    (o.items || []).forEach((it) => {
+      salesMap[it.name] = (salesMap[it.name] || 0) + Number(it.qty || 0);
+    });
+  });
+  const topProds = Object.entries(salesMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  document.getElementById("bestSellersAdminList").innerHTML = topProds.length
+    ? topProds.map(([n, q]) => `<div class="list-row"><strong>${n}</strong> — ${q} sold</div>`).join("")
+    : `<p class="muted">No sales recorded yet.</p>`;
+
+  document.getElementById("recentActivityList").innerHTML = orders.length
+    ? orders
+        .slice(0, 5)
+        .map((o) => `<div class="list-row"><strong>${o.id}</strong> • ${o.customerName} • ${money(o.total)} (${o.status})</div>`)
+        .join("")
+    : `<p class="muted">No recent orders.</p>`;
+
+  const availCount = prods.filter((p) => Number(p.stock) > 5 && p.status !== "Out of Stock").length;
+  const lowCount = prods.filter((p) => Number(p.stock) > 0 && Number(p.stock) <= 5).length;
+  const outCount = prods.filter((p) => Number(p.stock) <= 0 || p.status === "Out of Stock").length;
+
+  document.getElementById("prodStatTotal").textContent = prods.length;
+  document.getElementById("prodStatAvail").textContent = availCount;
+  document.getElementById("prodStatLow").textContent = lowCount;
+  document.getElementById("prodStatOut").textContent = outCount;
+
+  const catSel = document.getElementById("prodCategory");
+  const cats = (STORE_CONFIG.categories || []).filter((c) => c.name !== "All");
+  catSel.innerHTML = cats.map((c) => `<option value="${c.name}">${c.name}</option>`).join("");
+
+  document.getElementById("adminProductsList").innerHTML = prods.length
+    ? prods
+        .map(
+          (p) => `
+        <div class="list-row">
+          <div>
+            <strong>${p.name}</strong> (${p.category})
+            <div class="muted">${money(p.price)} • Stock: <b>${p.stock}</b> • ${p.status}</div>
+          </div>
+          <div class="btn-row" style="margin-top:8px;flex-wrap:wrap;">
+            <button class="btn-secondary btn-xs" onclick="editProduct('${p.id}')">Edit</button>
+            <button class="btn-secondary btn-xs" onclick="duplicateProduct('${p.id}')">Duplicate</button>
+            <button class="btn-secondary btn-xs" onclick="adjustProdStock('${p.id}')">Stock</button>
+            <button class="btn-secondary btn-xs" onclick="markSoldOut('${p.id}')">Sold Out</button>
+            <button class="btn-danger btn-xs" onclick="deleteProduct('${p.id}')">Delete</button>
+          </div>
+        </div>`
+        )
+        .join("")
+    : `<p class="muted">No products added yet.</p>`;
+
+  document.getElementById("ordStatBuyers").textContent = uniqueBuyers;
+  document.getElementById("ordStatNew").textContent = orders.filter((o) => o.status === "New").length;
+  document.getElementById("ordStatPending").textContent = orders.filter((o) => o.status === "Pending").length;
+  document.getElementById("ordStatDone").textContent = orders.filter((o) => o.status === "Delivered").length;
+
+  renderAdminOrders(orders);
+  renderCustomerProfiles(orders);
+
+  document.getElementById("adminZonesList").innerHTML = (storeData.zones || [])
+    .map(
+      (z, i) => `
+      <div class="list-row" style="display:flex;justify-content:space-between;align-items:center;">
+        <span><strong>${z.name}</strong> — ${money(z.fee)}</span>
+        <button class="btn-danger btn-xs" onclick="removeDeliveryZone(${i})">Remove</button>
+      </div>`
+    )
+    .join("");
+
+  document.getElementById("setStoreName").value = storeData.settings.storeName || "";
+  document.getElementById("setWhatsapp").value = storeData.settings.whatsappNumber || "";
+  document.getElementById("setLocation").value = storeData.settings.location || "";
+  document.getElementById("setDeliveryInfo").value = storeData.settings.deliveryInfo || "";
+  document.getElementById("setReturnPolicy").value = storeData.settings.returnPolicy || "";
+
+  document.getElementById("adminReviewsList").innerHTML = (storeData.reviews || [])
+    .map(
+      (r, idx) => `
+      <div class="list-row" style="display:flex;justify-content:space-between;align-items:center;">
+        <div><strong>${r.name}</strong> (${r.stars || 5}★): <span class="muted">${r.text}</span></div>
+        <button class="btn-danger btn-xs" onclick="deleteReview(${idx})">Delete</button>
+      </div>`
+    )
+    .join("");
+
+  document.getElementById("secLastLogin").textContent = storeData.adminProfile ? storeData.adminProfile.lastLogin : "--";
+  document.getElementById("securityLogsList").innerHTML = (storeData.securityLogs || [])
+    .map((l) => `<div class="list-row"><strong>${l.action}</strong>: ${l.detail} <div class="muted">${l.time}</div></div>`)
+    .join("");
 }
 
-function renderAdminOrders() {
-  const box = document.getElementById("adminOrdersList");
-  const c = STORE_CONFIG.currency;
-  if (!orders.length) {
-    box.innerHTML = `<p class="muted-count">No orders received yet.</p>`;
-    return;
-  }
-  box.innerHTML = orders.map((o, idx) => `
-    <div class="order-card-item">
-      <div class="section-head" style="margin-bottom:4px;">
-        <strong>${o.id} • ${o.customer}</strong>
-        <span class="status-pill ${o.status === "Delivered" ? "done" : ""}" onclick="toggleOrderStatus(${idx})">${o.status}</span>
-      </div>
-      <div class="muted-count">${o.items}</div>
-      <div style="margin-top:4px; color:#4ADE80; font-weight:700;">Total: ${c}${o.total} • ${o.zone} (${o.landmark})</div>
-    </div>
-  `).join("");
-}
-
-async function toggleOrderStatus(idx) {
-  orders[idx].status = orders[idx].status === "Pending" ? "Delivered" : "Pending";
-  await pushCloudData();
-  renderAdminOrders();
-}
-
-async function clearAdminOrders() {
-  if (!orders.length || !confirm("Clear all order history?")) return;
-  orders = [];
-  await pushCloudData();
-  renderDashboardStats();
-  renderAdminOrders();
-}
-
-function handleProductImageSelect(event) {
-  const file = event.target.files[0];
+let uploadedBase64 = "";
+window.handleImageUpload = (e) => {
+  const file = e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = (e) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      const maxW = 500;
-      const scale = Math.min(1, maxW / img.width);
-      canvas.width = img.width * scale;
-      canvas.height = img.height * scale;
-      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-      pendingImageBase64 = canvas.toDataURL("image/jpeg", 0.75);
-
-      const prev = document.getElementById("prodImagePreview");
-      prev.src = pendingImageBase64;
-      prev.classList.remove("hidden");
-      document.getElementById("uploadPlaceholder").classList.add("hidden");
-    };
-    img.src = e.target.result;
+  reader.onload = (ev) => {
+    uploadedBase64 = ev.target.result;
+    showToast("Photo ready!");
   };
   reader.readAsDataURL(file);
-}
+};
 
-async function publishProduct() {
-  const name = document.getElementById("prodName").value.trim();
-  const price = Number(document.getElementById("prodPrice").value);
-  const oldPrice = Number(document.getElementById("prodOldPrice").value) || null;
-  const category = document.getElementById("prodCategory").value;
-  const options = document.getElementById("prodOptions").value.trim();
-  const desc = document.getElementById("prodDesc").value.trim();
+window.saveProduct = async (e) => {
+  e.preventDefault();
+  const editId = document.getElementById("editProdId").value;
+  const stock = Number(document.getElementById("prodStock").value || 0);
+  const statusVal = stock <= 0 ? "Out of Stock" : document.getElementById("prodStatus").value;
+  const imgUrl = document.getElementById("prodImgUrl").value.trim();
 
-  if (!name || !price) {
-    alert("Please enter Product Name and Price.");
-    return;
+  const itemObj = {
+    id: editId || "PROD-" + Date.now(),
+    name: document.getElementById("prodName").value.trim(),
+    category: document.getElementById("prodCategory").value,
+    price: Number(document.getElementById("prodPrice").value),
+    oldPrice: Number(document.getElementById("prodOldPrice").value || 0),
+    stock,
+    status: statusVal,
+    options: document.getElementById("prodOptions").value.trim(),
+    desc: document.getElementById("prodDesc").value.trim(),
+    image: uploadedBase64 || imgUrl || "https://placehold.co",
+    featured: document.getElementById("prodFeatured").checked
+  };
+
+  let list = [...(storeData.products || [])];
+  if (editId) {
+    const idx = list.findIndex((p) => p.id === editId);
+    if (idx > -1) {
+      if (!uploadedBase64 && !imgUrl) itemObj.image = list[idx].image;
+      list[idx] = itemObj;
+    }
+  } else {
+    list.unshift(itemObj);
   }
 
-  const discount = oldPrice && oldPrice > price ? `SAVE ${STORE_CONFIG.currency}${oldPrice - price}` : "NEW";
+  await syncStoreDoc({ products: list });
+  resetProductForm();
+  showToast("Product saved!");
+};
+// ==================== PART 6: PRODUCT ACTIONS & ORDERS MANAGEMENT ====================
+window.resetProductForm = () => {
+  document.getElementById("productForm").reset();
+  document.getElementById("editProdId").value = "";
+  document.getElementById("prodFormTitle").textContent = "+ Add New Product";
+  uploadedBase64 = "";
+};
 
-  products.unshift({
-    id: Date.now(),
-    name,
-    price,
-    oldPrice,
-    category,
-    options,
-    discount,
-    rating: "5.0",
-    emoji: "🛍️",
-    image: pendingImageBase64,
-    desc
-  });
+window.editProduct = (id) => {
+  const p = storeData.products.find((x) => x.id === id);
+  if (!p) return;
+  document.getElementById("editProdId").value = p.id;
+  document.getElementById("prodFormTitle").textContent = "Edit Product: " + p.name;
+  document.getElementById("prodName").value = p.name;
+  document.getElementById("prodCategory").value = p.category;
+  document.getElementById("prodPrice").value = p.price;
+  document.getElementById("prodOldPrice").value = p.oldPrice || "";
+  document.getElementById("prodStock").value = p.stock;
+  document.getElementById("prodStatus").value = p.status;
+  document.getElementById("prodOptions").value = p.options || "";
+  document.getElementById("prodDesc").value = p.desc || "";
+  document.getElementById("prodImgUrl").value = p.image && p.image.startsWith("http") ? p.image : "";
+  document.getElementById("prodFeatured").checked = !!p.featured;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
 
-  await pushCloudData();
+window.duplicateProduct = async (id) => {
+  const p = storeData.products.find((x) => x.id === id);
+  if (!p) return;
+  const copy = { ...p, id: "PROD-" + Date.now(), name: p.name + " (Copy)" };
+  await syncStoreDoc({ products: [copy, ...storeData.products] });
+  showToast("Product duplicated");
+};
 
-  document.getElementById("prodName").value = "";
-  document.getElementById("prodPrice").value = "";
-  document.getElementById("prodOldPrice").value = "";
-  document.getElementById("prodOptions").value = "";
-  document.getElementById("prodDesc").value = "";
-  pendingImageBase64 = "";
-  document.getElementById("prodImagePreview").classList.add("hidden");
-  document.getElementById("uploadPlaceholder").classList.remove("hidden");
+window.adjustProdStock = async (id) => {
+  const val = prompt("Enter new stock quantity:");
+  if (val === null || isNaN(val)) return;
+  const qty = Math.max(0, Number(val));
+  const list = storeData.products.map((p) =>
+    p.id === id ? { ...p, stock: qty, status: qty === 0 ? "Out of Stock" : "Available" } : p
+  );
+  await syncStoreDoc({ products: list });
+  showToast("Stock updated");
+};
 
-  renderDashboardStats();
-  renderAdminProducts();
-  alert("Product published live!");
-}
+window.markSoldOut = async (id) => {
+  const list = storeData.products.map((p) => (p.id === id ? { ...p, stock: 0, status: "Out of Stock" } : p));
+  await syncStoreDoc({ products: list });
+  showToast("Marked Sold Out");
+};
 
-function renderAdminProducts() {
-  const box = document.getElementById("adminProductsList");
-  const c = STORE_CONFIG.currency;
-  if (!products.length) {
-    box.innerHTML = `<p class="muted-count">No products yet.</p>`;
-    return;
-  }
-  box.innerHTML = products.map((p) => `
-    <div class="admin-item-row">
-      <div>
-        <strong style="font-size:13px;">${p.name}</strong>
-        <div class="muted-count">${c}${p.price} • ${p.category}${p.options ? ` (${p.options})` : ""}</div>
-      </div>
-      <button class="link-btn danger" onclick="deleteAdminProduct(${p.id})">Delete</button>
-    </div>
-  `).join("");
-}
-
-async function deleteAdminProduct(id) {
+window.deleteProduct = async (id) => {
   if (!confirm("Delete this product?")) return;
-  products = products.filter((p) => p.id !== id);
-  await pushCloudData();
-  renderDashboardStats();
-  renderAdminProducts();
+  const list = storeData.products.filter((p) => p.id !== id);
+  await syncStoreDoc({ products: list });
+  logSecurityEvent("Product Deleted", "Deleted product " + id);
+  showToast("Product deleted");
+};
+
+window.toggleBuyersSub = (view) => {
+  document.getElementById("subBtnOrders").classList.toggle("active", view === "orders");
+  document.getElementById("subBtnCustomers").classList.toggle("active", view === "customers");
+  document.getElementById("ordersManageList").style.display = view === "orders" ? "flex" : "none";
+  document.getElementById("customersProfileList").style.display = view === "customers" ? "flex" : "none";
+};
+
+function renderAdminOrders(orders) {
+  const statuses = ["New", "Pending", "Confirmed", "Processing", "Shipped", "Delivered", "Cancelled"];
+  const payOpts = ["Unpaid", "Paid", "Partially Paid", "Refunded"];
+
+  document.getElementById("ordersManageList").innerHTML = orders.length
+    ? orders
+        .map(function (o, idx) {
+          const itemsStr = (o.items || []).map((i) => i.qty + "x " + i.name).join(", ");
+          const statusSel = statuses
+            .map((st) => `<option value="${st}" ${o.status === st ? "selected" : ""}>${st}</option>`)
+            .join("");
+          const paySel = payOpts
+            .map((py) => `<option value="${py}" ${o.paymentStatus === py ? "selected" : ""}>${py}</option>`)
+            .join("");
+          const waNum = (o.customerPhone || "").replace(/\D/g, "");
+          const waLink = "https://wa.me" + waNum;
+          return `
+            <div class="list-row">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <strong>${o.id} — ${o.customerName}</strong>
+                <span class="price-now">${money(o.total)}</span>
+              </div>
+              <div class="muted">📞 ${o.customerPhone} • 📍 ${o.zone} (${o.address})</div>
+              <div style="margin:6px 0;font-size:13px;">Items: ${itemsStr}</div>
+              <div class="form-grid-2" style="margin-top:8px;">
+                <select onchange="updateOrderStatus(${idx}, this.value)">${statusSel}</select>
+                <select onchange="updateOrderPayment(${idx}, this.value)">${paySel}</select>
+              </div>
+              <div class="btn-row" style="margin-top:8px;">
+                <a class="btn-whatsapp btn-xs" style="text-decoration:none;" target="_blank" href="${waLink}">💬 WhatsApp Buyer</a>
+                <button class="btn-secondary btn-xs" onclick="printAdminOrder(${idx})">🖨 Print Receipt</button>
+              </div>
+            </div>`;
+        })
+        .join("")
+    : `<p class="muted">No orders yet.</p>`;
 }
+// ==================== PART 7: ORDER CONFIRMATION, BUYERS & SETTINGS ====================
+window.updateOrderStatus = async (idx, newStatus) => {
+  const orders = [...(storeData.orders || [])];
+  const order = orders[idx];
+  if (!order) return;
 
-function copyAdminLink() {
-  const link = `${window.location.origin}${window.location.pathname}?admin=true`;
-  navigator.clipboard?.writeText(link);
-  alert("Admin link copied:\n" + link);
-}
+  let products = [...(storeData.products || [])];
 
-async function saveStoreSettings() {
-  storeMeta.storeName = document.getElementById("setStoreName").value.trim() || storeMeta.storeName;
-  storeMeta.whatsappNumber = document.getElementById("setWhatsapp").value.trim() || storeMeta.whatsappNumber;
-  storeMeta.location = document.getElementById("setLocation").value.trim() || storeMeta.location;
-  storeMeta.deliveryInfo = document.getElementById("setDeliveryInfo").value.trim() || storeMeta.deliveryInfo;
-  storeMeta.returnPolicy = document.getElementById("setReturnPolicy").value.trim() || storeMeta.returnPolicy;
-
-  applyStoreBranding();
-  await pushCloudData();
-  alert("Store settings saved!");
-}
-
-function renderAdminDelivery() {
-  const box = document.getElementById("adminDeliveryList");
-  box.innerHTML = deliveryZones.map((z, idx) => `
-    <div class="admin-item-row">
-      <span>${z.name}</span>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <input type="number" value="${z.fee}" style="width:76px; padding:6px;" class="field-input" onchange="updateZoneFee(${idx}, this.value)" />
-        <button class="link-btn danger" onclick="deleteDeliveryZone(${idx})">✕</button>
-      </div>
-    </div>
-  `).join("");
-}
-
-async function updateZoneFee(idx, val) {
-  deliveryZones[idx].fee = Number(val) || 0;
-  await pushCloudData();
-}
-
-async function deleteDeliveryZone(idx) {
-  deliveryZones.splice(idx, 1);
-  await pushCloudData();
-  renderAdminDelivery();
-}
-
-async function addDeliveryZonePrompt() {
-  const name = prompt("Enter delivery area / city name:");
-  if (!name) return;
-  const fee = Number(prompt("Enter delivery fee (GH₵):", "30")) || 0;
-  deliveryZones.push({ name: name.trim(), fee });
-  await pushCloudData();
-  renderAdminDelivery();
-}
-
-async function updateAdminCredentials() {
-  const u = document.getElementById("newAdminUser").value.trim();
-  const p = document.getElementById("newAdminPass").value;
-  const pin = document.getElementById("newAdminPin").value.trim();
-
-  if (!u && !p && !pin) {
-    alert("Enter at least one field to update.");
-    return;
-  }
-  if (u) adminAuth.userHash = await sha256(u.toLowerCase());
-  if (p) {
-    if (p.length < 4) return alert("Password must be 4+ characters.");
-    adminAuth.passHash = await sha256(p);
-  }
-  if (pin) {
-    if (!/^\d{4,6}$/.test(pin)) return alert("PIN must be 4–6 digits.");
-    adminAuth.pinHash = await sha256(pin);
+  if (newStatus === "Confirmed" && !order.stockDeducted) {
+    (order.items || []).forEach((item) => {
+      products = products.map((p) => {
+        if (p.id === item.id) {
+          const nextStock = Math.max(0, Number(p.stock) - Number(item.qty));
+          return { ...p, stock: nextStock, status: nextStock === 0 ? "Out of Stock" : p.status };
+        }
+        return p;
+      });
+    });
+    order.stockDeducted = true;
+    showToast("Order Confirmed & Inventory Deducted!");
+  } else {
+    showToast("Order status: " + newStatus);
   }
 
-  await pushCloudData();
-  document.getElementById("newAdminUser").value = "";
-  document.getElementById("newAdminPass").value = "";
-  document.getElementById("newAdminPin").value = "";
-  alert("Admin credentials updated!");
-}
+  order.status = newStatus;
+  await syncStoreDoc({ orders, products });
+};
 
-/* ================= NAVIGATION & INIT ================= */
-function switchTab(tabName) {
-  document.querySelectorAll(".tab-view").forEach((el) => el.classList.remove("active"));
-  document.getElementById(`tab-${tabName}`)?.classList.add("active");
-  document.querySelectorAll(".nav-item").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.tab === tabName);
+window.updateOrderPayment = async (idx, newPay) => {
+  const orders = [...(storeData.orders || [])];
+  if (!orders[idx]) return;
+  orders[idx].paymentStatus = newPay;
+  await syncStoreDoc({ orders });
+  showToast("Payment status: " + newPay);
+};
+
+window.printAdminOrder = (idx) => {
+  const o = (storeData.orders || [])[idx];
+  if (!o) return;
+  document.getElementById("recStoreName").textContent = storeData.settings.storeName;
+  document.getElementById("recDate").textContent = new Date(o.createdAt).toLocaleString();
+  document.getElementById("recOrderId").textContent = "ORDER #" + o.id + " (" + o.customerName + ")";
+  document.getElementById("recItems").innerHTML = (o.items || [])
+    .map((i) => `<div class="receipt-row"><span>${i.qty}x ${i.name}</span><span>${money(i.price * i.qty)}</span></div>`)
+    .join("");
+  document.getElementById("recSubtotal").textContent = money(o.subtotal);
+  document.getElementById("recDelivery").textContent = money(o.deliveryFee);
+  document.getElementById("recTotal").textContent = money(o.total);
+  window.print();
+};
+
+function renderCustomerProfiles(orders) {
+  const map = {};
+  orders.forEach((o) => {
+    const key = o.customerPhone || o.customerName;
+    if (!map[key]) {
+      map[key] = { name: o.customerName, phone: o.customerPhone, address: o.address, count: 0, spent: 0 };
+    }
+    map[key].count += 1;
+    if (o.status !== "Cancelled") map[key].spent += Number(o.total || 0);
   });
-  if (tabName === "saved") renderSavedTab();
-  if (tabName === "cart") updateCartUI();
+
+  const buyers = Object.values(map);
+  document.getElementById("customersProfileList").innerHTML = buyers.length
+    ? buyers
+        .map((b) => {
+          const waNum = (b.phone || "").replace(/\D/g, "");
+          const waLink = "https://wa.me" + waNum;
+          return `
+            <div class="list-row">
+              <strong>${b.name}</strong> (${b.phone})
+              <div class="muted">Orders: <b>${b.count}</b> • Total Spent: <b>${money(b.spent)}</b></div>
+              <div class="muted">Address: ${b.address}</div>
+              <a class="btn-whatsapp btn-xs" style="display:inline-block;margin-top:6px;text-decoration:none;" target="_blank" href="${waLink}">💬 Message Buyer</a>
+            </div>`;
+        })
+        .join("")
+    : `<p class="muted">No customer profiles yet.</p>`;
 }
 
-function switchAdminTab(tabName) {
-  document.querySelectorAll(".admin-subview").forEach((el) => el.classList.add("hidden"));
-  document.getElementById(`atab-${tabName}`)?.classList.remove("hidden");
-  document.querySelectorAll(".admin-tab-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.atab === tabName);
-  });
-}
+window.addDeliveryZone = async (e) => {
+  e.preventDefault();
+  const name = document.getElementById("newZoneName").value.trim();
+  const fee = Number(document.getElementById("newZoneFee").value || 0);
+  await syncStoreDoc({ zones: [...(storeData.zones || []), { name, fee }] });
+  e.target.reset();
+  showToast("Delivery zone added");
+};
 
-async function initStore() {
-  await pullCloudData();
-  applyStoreBranding();
-  checkSecretAdminMode();
-  renderBanners();
-  setInterval(nextBanner, 4500);
-  renderCategories();
-  renderFeaturedGrid();
-  renderShopGrid();
-  renderReviews();
-  populateDeliveryDropdown();
-  updateCartUI();
-}
+window.removeDeliveryZone = async (idx) => {
+  const zones = (storeData.zones || []).filter((_, i) => i !== idx);
+  await syncStoreDoc({ zones });
+  showToast("Zone removed");
+};
 
-initStore();
+window.saveStoreSettings = async (e) => {
+  e.preventDefault();
+  const settings = {
+    storeName: document.getElementById("setStoreName").value.trim(),
+    whatsappNumber: document.getElementById("setWhatsapp").value.trim(),
+    location: document.getElementById("setLocation").value.trim(),
+    deliveryInfo: document.getElementById("setDeliveryInfo").value.trim(),
+    returnPolicy: document.getElementById("setReturnPolicy").value.trim()
+  };
+  await syncStoreDoc({ settings });
+  logSecurityEvent("Settings Updated", "Store profile details updated");
+  showToast("Store settings saved!");
+};
+
+window.copyShareLink = (type) => {
+  const base = window.location.origin + window.location.pathname;
+  const url = type === "admin" ? base + "?admin=true" : base;
+  navigator.clipboard.writeText(url);
+  showToast("Copied: " + url);
+};
+
+window.deleteReview = async (idx) => {
+  const reviews = (storeData.reviews || []).filter((_, i) => i !== idx);
+  await syncStoreDoc({ reviews });
+  showToast("Review removed");
+};
+
+window.updateAdminCredentials = async (e) => {
+  e.preventDefault();
+  const username = document.getElementById("secNewUser").value.trim();
+  const pin = document.getElementById("secNewPin").value.trim();
+  const profile = { ...(storeData.adminProfile || {}), username, pin };
+  await syncStoreDoc({ adminProfile: profile });
+  logSecurityEvent("Credentials Updated", "Admin username & PIN changed");
+  e.target.reset();
+  showToast("Credentials updated!");
+};
